@@ -72,7 +72,7 @@ export default function Layout({ children }) {
 
   return (
     <div className={darkMode ? 'dark' : ''}>
-      <div className="min-h-screen bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-zinc-100 transition-colors duration-200">
+      <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-zinc-100 transition-colors duration-200">
         <header className="sticky top-0 z-40 w-full border-b border-slate-200 dark:border-zinc-800 bg-white/90 dark:bg-zinc-900/90 backdrop-blur">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 min-h-16 flex flex-col gap-3 py-3 md:h-16 md:flex-row md:items-center md:justify-between md:py-0">
             <div className="flex items-center justify-between gap-4">
@@ -170,9 +170,77 @@ export default function Layout({ children }) {
             </button>
           </div>
         </header>
-        <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
           {children}
         </main>
+
+        <footer className="mt-12 border-t border-slate-200 dark:border-zinc-800 bg-white/80 dark:bg-zinc-900/80">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-8">
+              {/* Brand */}
+              <div className="space-y-2.5">
+                <Link to="/" className="inline-flex items-center space-x-2.5">
+                  <img src="/favicon.svg" alt="UniShare logo" className="w-7 h-7 rounded-lg bg-blue-900 dark:bg-blue-600" />
+                  <span className="font-bold text-base tracking-tight text-blue-900 dark:text-white">UniShare</span>
+                </Link>
+                <p className="text-xs text-slate-500 dark:text-zinc-400 leading-relaxed max-w-xs">
+                  Bibliothèque académique collaborative pour les étudiants — cours, TD, examens corrigés et vidéos classés par cycle et filière.
+                </p>
+              </div>
+
+              {/* Cycles */}
+              <div className="space-y-2.5">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
+                  Cycles d&apos;études
+                </h3>
+                <ul className="space-y-1.5 text-sm">
+                  {cycles.map((cycle) => (
+                    <li key={cycle.to}>
+                      <Link
+                        to={cycle.to}
+                        className="text-slate-600 dark:text-zinc-300 hover:text-blue-900 dark:hover:text-blue-400 transition"
+                      >
+                        {cycle.label}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              {/* Navigation utile */}
+              <div className="space-y-2.5">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
+                  Plateforme
+                </h3>
+                <ul className="space-y-1.5 text-sm">
+                  <li>
+                    <Link to="/" className="text-slate-600 dark:text-zinc-300 hover:text-blue-900 dark:hover:text-blue-400 transition">
+                      Accueil &amp; Recherche
+                    </Link>
+                  </li>
+                  <li>
+                    <Link to="/about" className="text-slate-600 dark:text-zinc-300 hover:text-blue-900 dark:hover:text-blue-400 transition">
+                      À propos &amp; FAQ
+                    </Link>
+                  </li>
+                  <li>
+                    <Link
+                      to={currentUser ? '/profile' : '/auth'}
+                      className="text-slate-600 dark:text-zinc-300 hover:text-blue-900 dark:hover:text-blue-400 transition"
+                    >
+                      {currentUser ? 'Mon espace' : 'Connexion / Inscription'}
+                    </Link>
+                  </li>
+                </ul>
+              </div>
+            </div>
+
+            <div className="mt-8 pt-5 border-t border-slate-200/80 dark:border-zinc-800 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-400 dark:text-zinc-500">
+              <p>&copy; {new Date().getFullYear()} UniShare. Plateforme étudiante collaborative.</p>
+              <p>Accès libre &amp; gratuit • Pensé pour mobile</p>
+            </div>
+          </div>
+        </footer>
       </div>
     </div>
   );
