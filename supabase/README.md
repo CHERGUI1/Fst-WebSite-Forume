@@ -2,7 +2,11 @@
 
 1. Create a Supabase project and open its SQL Editor.
 2. Run `migrations/202611010001_initial_schema.sql`.
-3. If the project was already set up, run the newer migrations in `migrations/` in date order. Run `202611020001_fix_profile_role_policy.sql` to remove the recursive profile policy that blocks role changes, `202611030001_manage_filieres.sql` to enable shared filière management, then `202611040001_refresh_filiere_catalog.sql` to update the cycle-specific catalogue.
+3. Run the newer migrations in `migrations/` in date order:
+   - `202611020001_fix_profile_role_policy.sql` — removes the recursive profile policy that blocked role changes.
+   - `202611030001_manage_filieres.sql` — creates the shared `filieres` table.
+   - `202611040001_refresh_filiere_catalog.sql` — updates the FST cycle-specific filière catalog (DEUST / Licence / Master).
+   - `202612230001_sync_subjects_and_fixes.sql` — creates the shared `subjects` table (83 default modules), moves `is_admin()` to the non-exposed `private` schema, fixes RLS performance/security lints, scopes `comments` by filière/semester, makes the signup trigger conflict-safe, and allows unlinked Storage cleanup.
 4. Create the first account using the app, then promote it to admin from the SQL Editor:
 
 ```sql
@@ -12,5 +16,3 @@ where username = 'YOUR_USERNAME';
 ```
 
 5. Copy the project URL and the publishable/anon key into a local `.env` file using `.env.example` as a guide. Never put a `service_role` key in the browser app or commit `.env`.
-
-The migration creates shared profiles, resources, comments, row-level security policies, and a private file bucket. The browser app still needs to be connected to these tables and storage before cloud accounts, uploads, reviews, and comments work across devices.

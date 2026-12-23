@@ -1,11 +1,13 @@
+import { useEffect, useState } from 'react';
 import { Link, matchPath, useLocation } from 'react-router-dom';
 import {
-  getResourceByCategoryAndId,
   getSemesterById,
+  getSemestersForCycle,
   getSpecializationById,
   getSubjectById,
   resourceCategoryLabels,
 } from '../data/mockData';
+import { getFilieres, getSemesterSubjects } from '../lib/supabaseService';
 
 const routePattern = '/specializations/:specId/semesters/:semesterId/subjects/:subjectId/resources/:category/:resourceId';
 const subjectPattern = '/specializations/:specId/semesters/:semesterId/subjects/:subjectId';
@@ -27,18 +29,56 @@ export default function Navigation() {
   const cycleId = new URLSearchParams(location.search).get('cycle') || 'deust';
   const { specId, semesterId, subjectId, category, resourceId } = getRouteParams(location.pathname);
 
+  const [specName, setSpecName] = useState(null);
+  const [subjectName, setSubjectName] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    setSpecName(null);
+    setSubjectName(null);
+
+    if (!specId) return () => { active = false; };
+
+    const loadNames = async () => {
+      try {
+        const filieres = await getFilieres(cycleId);
+        const matchedSpec = filieres.find((f) => f.id === specId);
+        if (active && matchedSpec) setSpecName(matchedSpec.name);
+
+        if (semesterId && subjectId) {
+          const subjects = await getSemesterSubjects(cycleId, specId, semesterId);
+          const matchedSub = subjects.find((s) => s.id === subjectId);
+          if (active && matchedSub) setSubjectName(matchedSub.name);
+        }
+      } catch (err) {
+        console.error('Error loading breadcrumb labels:', err);
+      }
+    };
+
+    loadNames();
+    return () => {
+      active = false;
+    };
+  }, [cycleId, specId, semesterId, subjectId]);
+
   if (location.pathname === '/') return null;
 
-  const spec = getSpecializationById(specId);
-  const semester = getSemesterById(semesterId);
-  const subject = getSubjectById(specId, semesterId, subjectId);
-  const resource = getResourceByCategoryAndId(category, resourceId);
+  const fallbackSpec = specId ? getSpecializationById(specId) : null;
+  const resolvedSpecName = specName || fallbackSpec?.name;
+  const semester = semesterId
+    ? (getSemestersForCycle(cycleId).find((item) => item.id === semesterId) || getSemesterById(semesterId))
+    : null;
+  const fallbackSubject = specId && semesterId && subjectId ? getSubjectById(specId, semesterId, subjectId) : null;
+  const resolvedSubjectName = subjectName || fallbackSubject?.name;
 
   const paths = [
-    spec && { label: spec.name, to: `/specializations/${spec.id}?cycle=${cycleId}` },
-    spec && semester && { label: semester.name, to: `/specializations/${spec.id}/semesters/${semester.id}?cycle=${cycleId}` },
-    spec && semester && subject && { label: subject.name, to: `/specializations/${spec.id}/semesters/${semester.id}/subjects/${subject.id}?cycle=${cycleId}` },
-    resource && { label: resourceCategoryLabels[category] || 'Ressource', to: location.pathname },
+    specId && resolvedSpecName && { label: resolvedSpecName, to: `/specializations/${specId}?cycle=${cycleId}` },
+    specId && semester && { label: semester.name, to: `/specializations/${specId}/semesters/${semester.id}?cycle=${cycleId}` },
+    specId && semester && subjectId && resolvedSubjectName && {
+      label: resolvedSubjectName,
+      to: `/specializations/${specId}/semesters/${semester.id}/subjects/${subjectId}?cycle=${cycleId}`,
+    },
+    resourceId && { label: resourceCategoryLabels[category] || 'Ressource', to: location.pathname },
   ].filter(Boolean);
 
   return (

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   getSemesterById,
@@ -6,66 +6,141 @@ import {
   getSpecializationById,
   getSubjectsForSemester,
   getCurrentUser,
-  addSubject,
-  updateSubjectName,
-  deleteSubject,
 } from '../data/mockData';
+import { isSupabaseConfigured } from '../lib/supabase';
+import {
+  getActiveProfile,
+  getFilieres,
+  getSemesterSubjects,
+  createSubject,
+  renameSubject,
+  removeSubject,
+} from '../lib/supabaseService';
 
 export default function Semester() {
   const { specId, semesterId } = useParams();
   const [searchParams] = useSearchParams();
   const cycleId = searchParams.get('cycle') || 'deust';
-  const spec = getSpecializationById(specId) || { id: specId, name: specId };
-  const semester = getSemesterById(semesterId);
+  const validSemesters = getSemestersForCycle(cycleId);
+  const semester = validSemesters.find((item) => item.id === semesterId) || getSemesterById(semesterId);
 
-  const [currentUser] = useState(() => getCurrentUser());
-  const [, refreshSubjects] = useState(0);
-  const subjectsList = getSubjectsForSemester(specId, semesterId);
+  const [spec, setSpec] = useState(() => getSpecializationById(specId) || { id: specId, name: specId });
+  const [currentUser, setCurrentUser] = useState(() => (
+    isSupabaseConfigured ? null : getCurrentUser()
+  ));
+  const [subjectsList, setSubjectsList] = useState(() => (
+    isSupabaseConfigured ? [] : getSubjectsForSemester(specId, semesterId)
+  ));
+  const [loading, setLoading] = useState(isSupabaseConfigured);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    getActiveProfile()
+      .then((profile) => {
+        if (active) setCurrentUser(profile);
+      })
+      .catch(() => {
+        if (active) setCurrentUser(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const loadData = async () => {
+      setLoading(true);
+      setError('');
+      try {
+        const [filieres, subjects] = await Promise.all([
+          getFilieres(cycleId),
+          getSemesterSubjects(cycleId, specId, semesterId),
+        ]);
+        if (!active) return;
+        const matched = filieres.find((item) => item.id === specId);
+        if (matched) setSpec(matched);
+        setSubjectsList(subjects);
+      } catch (err) {
+        console.error('Error loading semester modules:', err);
+        if (active) setError('Impossible de charger les modules de ce semestre.');
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+
+    loadData();
+    return () => {
+      active = false;
+    };
+  }, [cycleId, specId, semesterId]);
 
   if (!spec || !semester) return <Navigate to="/" replace />;
-  if (!getSemestersForCycle(cycleId).some((item) => item.id === semesterId)) {
+  if (!validSemesters.some((item) => item.id === semesterId)) {
     return <Navigate to={`/specializations/${specId}?cycle=${cycleId}`} replace />;
   }
 
-  const handleAddSubject = () => {
-    const name = window.prompt("Nom du nouveau module :");
+  const handleAddSubject = async () => {
+    const name = window.prompt('Nom du nouveau module :');
     if (!name || !name.trim()) return;
 
-    const cleanId = name.toLowerCase()
+    const cleanId = name
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/(^-|-$)/g, '');
     const id = cleanId || `module-${Date.now()}`;
 
-    if (subjectsList.some(s => s.id === id)) {
-      alert("Un module avec un identifiant similaire existe déjà.");
+    if (subjectsList.some((s) => s.id === id)) {
+      alert('Un module avec un identifiant similaire existe déjà.');
       return;
     }
 
-    addSubject(specId, semesterId, id, name.trim());
-    refreshSubjects((revision) => revision + 1);
+    try {
+      const created = await createSubject(cycleId, specId, semesterId, id, name.trim());
+      setSubjectsList((prev) => [...prev, created].sort((a, b) => a.name.localeCompare(b.name)));
+    } catch (err) {
+      console.error('Error adding subject:', err);
+      alert(`Erreur lors de l'ajout du module : ${err.message}`);
+    }
   };
 
-  const handleEditSubject = (e, subjectId, currentName) => {
+  const handleEditSubject = async (e, subjectId, currentName) => {
     e.preventDefault();
     e.stopPropagation();
-    const newName = window.prompt("Nouveau nom du module :", currentName);
+    const newName = window.prompt('Nouveau nom du module :', currentName);
     if (!newName || !newName.trim() || newName.trim() === currentName) return;
 
-    updateSubjectName(specId, semesterId, subjectId, newName.trim());
-    refreshSubjects((revision) => revision + 1);
+    try {
+      await renameSubject(cycleId, specId, semesterId, subjectId, newName.trim());
+      setSubjectsList((prev) =>
+        prev
+          .map((s) => (s.id === subjectId ? { ...s, name: newName.trim() } : s))
+          .sort((a, b) => a.name.localeCompare(b.name))
+      );
+    } catch (err) {
+      console.error('Error renaming subject:', err);
+      alert(`Erreur lors de la modification : ${err.message}`);
+    }
   };
 
-  const handleDeleteSubject = (e, subjectId, subjectName) => {
+  const handleDeleteSubject = async (e, subjectId, subjectName) => {
     e.preventDefault();
     e.stopPropagation();
     const confirmDelete = window.confirm(
-      `Êtes-vous sûr de vouloir supprimer le module "${subjectName}" ?\n` +
-      `Cela effacera définitivement tous les fichiers téléversés et les discussions du forum associés.`
+      `Êtes-vous sûr de vouloir supprimer le module "${subjectName}" ?`
     );
     if (!confirmDelete) return;
 
-    deleteSubject(specId, semesterId, subjectId);
-    refreshSubjects((revision) => revision + 1);
+    try {
+      await removeSubject(cycleId, specId, semesterId, subjectId);
+      setSubjectsList((prev) => prev.filter((s) => s.id !== subjectId));
+    } catch (err) {
+      console.error('Error deleting subject:', err);
+      alert(`Erreur lors de la suppression : ${err.message}`);
+    }
   };
 
   return (
@@ -88,10 +163,20 @@ export default function Semester() {
         )}
       </section>
 
+      {error && (
+        <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">
+          {error}
+        </p>
+      )}
+
       {/* Modules listing */}
       <section className="space-y-4">
         <h2 className="text-lg font-bold text-slate-800 dark:text-white">Modules d'études</h2>
-        {subjectsList.length === 0 ? (
+        {loading ? (
+          <div className="text-center py-12 text-slate-400 dark:text-zinc-500 bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-2xl shadow-sm">
+            Chargement des modules...
+          </div>
+        ) : subjectsList.length === 0 ? (
           <div className="text-center py-12 text-slate-400 dark:text-zinc-500 bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-2xl shadow-sm">
             Aucun module répertorié pour ce semestre.
           </div>

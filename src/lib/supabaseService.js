@@ -1,5 +1,14 @@
 import { supabase, isSupabaseConfigured } from './supabase';
-import { getFilieres as getLocalFilieres, saveLocalFiliere, deleteLocalFiliere } from '../data/mockData';
+import {
+  getFilieres as getLocalFilieres,
+  saveLocalFiliere,
+  deleteLocalFiliere,
+  getSubjectsData,
+  getSubjectsForSemester,
+  addSubject as addLocalSubject,
+  updateSubjectName as updateLocalSubjectName,
+  deleteSubject as deleteLocalSubject,
+} from '../data/mockData';
 
 const CURRENT_USER_KEY = 'unishare_current_user';
 
@@ -11,6 +20,15 @@ const mapFiliere = (row) => ({
   modulesCount: row.modules_count || 0,
 });
 
+const mapSubject = (row) => ({
+  id: row.id,
+  name: row.name,
+  cycleId: row.cycle_id,
+  specId: row.specialization_id,
+  semesterId: row.semester_id,
+});
+
+// 0. FILIÈRES
 export async function getFilieres(cycleId = null) {
   if (!isSupabaseConfigured) {
     return getLocalFilieres(cycleId);
@@ -43,11 +61,120 @@ export async function removeFiliere(id, cycleId) {
   if (error) throw error;
 }
 
+// 0b. SUBJECTS / MODULES
+export async function getAllSubjects() {
+  if (!isSupabaseConfigured) {
+    const localFilieres = getLocalFilieres();
+    const cycleBySpec = new Map(localFilieres.map((f) => [f.id, f.cycleId]));
+    const subjects = [];
+    Object.entries(getSubjectsData()).forEach(([specId, semesters]) => {
+      Object.entries(semesters || {}).forEach(([semesterId, list]) => {
+        (list || []).forEach((subject) => {
+          subjects.push({
+            id: subject.id,
+            name: subject.name,
+            cycleId: cycleBySpec.get(specId) || (['S5', 'S6'].includes(semesterId) ? 'licence' : 'deust'),
+            specId,
+            semesterId,
+          });
+        });
+      });
+    });
+    return subjects;
+  }
+
+  const { data, error } = await supabase
+    .from('subjects')
+    .select('*')
+    .order('name');
+
+  if (error) throw error;
+  return (data || []).map(mapSubject);
+}
+
+export async function getSemesterSubjects(cycleId, specId, semesterId) {
+  if (!isSupabaseConfigured) {
+    return getSubjectsForSemester(specId, semesterId).map((subject) => ({
+      id: subject.id,
+      name: subject.name,
+      cycleId,
+      specId,
+      semesterId,
+    }));
+  }
+
+  const { data, error } = await supabase
+    .from('subjects')
+    .select('*')
+    .eq('cycle_id', cycleId)
+    .eq('specialization_id', specId)
+    .eq('semester_id', semesterId)
+    .order('name');
+
+  if (error) throw error;
+  return (data || []).map(mapSubject);
+}
+
+export async function createSubject(cycleId, specId, semesterId, id, name) {
+  if (!isSupabaseConfigured) {
+    addLocalSubject(specId, semesterId, id, name);
+    return { id, name, cycleId, specId, semesterId };
+  }
+
+  const { data, error } = await supabase
+    .from('subjects')
+    .insert({
+      cycle_id: cycleId,
+      specialization_id: specId,
+      semester_id: semesterId,
+      id,
+      name,
+    })
+    .select()
+    .single();
+
+  if (error) throw error;
+  return mapSubject(data);
+}
+
+export async function renameSubject(cycleId, specId, semesterId, subjectId, newName) {
+  if (!isSupabaseConfigured) {
+    updateLocalSubjectName(specId, semesterId, subjectId, newName);
+    return;
+  }
+
+  const { error } = await supabase
+    .from('subjects')
+    .update({ name: newName })
+    .eq('cycle_id', cycleId)
+    .eq('specialization_id', specId)
+    .eq('semester_id', semesterId)
+    .eq('id', subjectId);
+
+  if (error) throw error;
+}
+
+export async function removeSubject(cycleId, specId, semesterId, subjectId) {
+  if (!isSupabaseConfigured) {
+    deleteLocalSubject(specId, semesterId, subjectId);
+    return;
+  }
+
+  const { error } = await supabase
+    .from('subjects')
+    .delete()
+    .eq('cycle_id', cycleId)
+    .eq('specialization_id', specId)
+    .eq('semester_id', semesterId)
+    .eq('id', subjectId);
+
+  if (error) throw error;
+}
+
 // Helper to sanitize username into email format for Supabase Auth
 export const formatEmail = (usernameOrEmail) => {
   const clean = usernameOrEmail.trim().toLowerCase();
   if (clean.includes('@')) return clean;
-  // convert spaces/special chars to dots
   const usernamePart = clean.replace(/[^a-z0-9._-]/g, '');
   return `${usernamePart}@unishare.app`;
 };
@@ -56,12 +183,13 @@ export const formatEmail = (usernameOrEmail) => {
 export async function signUpUser(username, password, specialization, level, customEmail = null) {
   if (!isSupabaseConfigured) throw new Error('Supabase is not configured.');
 
-  const email = customEmail ? customEmail.trim() : formatEmail(username);
+  const email = customEmail ? customEmail.trim().toLowerCase() : formatEmail(username);
 
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
     options: {
+      emailRedirectTo: `${window.location.origin}/auth`,
       data: {
         username: username.trim(),
         specialization,
@@ -139,7 +267,6 @@ export async function signInUser(email, password) {
 
   if (error) throw error;
 
-  // Fetch user profile from public.profiles
   const { data: profileData } = await supabase
     .from('profiles')
     .select('*')
@@ -149,7 +276,7 @@ export async function signInUser(email, password) {
   const profile = profileData || {
     id: data.user.id,
     username: data.user.user_metadata?.username || cleanEmail.split('@')[0],
-    specialization: data.user.user_metadata?.specialization || 'genie-informatique',
+    specialization: data.user.user_metadata?.specialization || 'mip',
     level: data.user.user_metadata?.level || 'S1',
     role: 'student',
   };
@@ -195,7 +322,7 @@ export async function getActiveProfile() {
   const fallback = {
     id: user.id,
     username: user.user_metadata?.username || user.email?.split('@')[0],
-    specialization: user.user_metadata?.specialization || 'genie-informatique',
+    specialization: user.user_metadata?.specialization || 'mip',
     level: user.user_metadata?.level || 'S1',
     role: 'student',
   };
@@ -204,6 +331,37 @@ export async function getActiveProfile() {
 }
 
 // 2. RESOURCES & UPLOADS
+async function formatResourceWithSignedUrl(res, youtubeSizeMode = 'url') {
+  let fileUrl = res.external_url;
+  if (res.file_path) {
+    const { data: signed } = await supabase.storage
+      .from('unishare-resources')
+      .createSignedUrl(res.file_path, 86400); // 24 hours
+    fileUrl = signed?.signedUrl || null;
+  }
+
+  const kb = (res.file_size || 0) / 1024;
+  const sizeStr = kb > 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${kb.toFixed(0)} KB`;
+
+  return {
+    id: res.id,
+    title: res.title,
+    category: res.category,
+    specId: res.specialization_id,
+    semesterId: res.semester_id,
+    subjectId: res.subject_id,
+    author: res.author_name,
+    size: res.category === 'youtube' ? (youtubeSizeMode === 'label' ? 'Vidéo' : res.external_url) : sizeStr,
+    fileName: res.file_name,
+    fileUrl,
+    filePath: res.file_path,
+    format: res.category === 'youtube' ? 'Vidéo' : (res.file_name?.split('.').pop()?.toUpperCase() || 'PDF'),
+    date: res.created_at ? res.created_at.split('T')[0] : '',
+    status: res.status,
+    rejectionReason: res.rejection_reason,
+  };
+}
+
 export async function uploadResource({
   title,
   category,
@@ -271,61 +429,61 @@ export async function uploadResource({
     .select()
     .single();
 
-  if (insertError) throw new Error(`Erreur d'enregistrement: ${insertError.message}`);
+  if (insertError) {
+    // Clean up orphaned file from Storage if DB insert fails
+    if (filePath) {
+      try {
+        await supabase.storage.from('unishare-resources').remove([filePath]);
+      } catch (cleanupError) {
+        console.warn('Orphaned storage cleanup warning:', cleanupError);
+      }
+    }
+    throw new Error(`Erreur d'enregistrement: ${insertError.message}`);
+  }
 
   return inserted;
 }
 
-// Fetch approved resources for a subject
-export async function getSubjectApprovedResources(subjectId) {
+// Fetch approved resources scoped to (specId, semesterId, subjectId)
+export async function getSubjectApprovedResources(specId, semesterId, subjectId) {
   if (!isSupabaseConfigured) return [];
 
-  const { data, error } = await supabase
+  let query = supabase
     .from('resources')
     .select('*')
     .eq('subject_id', subjectId)
     .eq('status', 'approved')
     .order('created_at', { ascending: false });
 
+  if (specId) query = query.eq('specialization_id', specId);
+  if (semesterId) query = query.eq('semester_id', semesterId);
+
+  const { data, error } = await query;
+
   if (error) {
     console.error('Error fetching approved resources:', error);
     return [];
   }
 
-  // Generate signed URLs for file access
-  const resourcesWithUrls = await Promise.all(
-    data.map(async (res) => {
-      let fileUrl = res.external_url;
-      if (res.file_path) {
-        const { data: signed } = await supabase.storage
-          .from('unishare-resources')
-          .createSignedUrl(res.file_path, 86400); // 24 hours
-        fileUrl = signed?.signedUrl || null;
-      }
+  return Promise.all((data || []).map((res) => formatResourceWithSignedUrl(res, 'url')));
+}
 
-      const kb = (res.file_size || 0) / 1024;
-      const sizeStr = kb > 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${kb.toFixed(0)} KB`;
+// Fetch single resource details by ID (for ResourceDetail page)
+export async function getResourceById(resourceId) {
+  if (!isSupabaseConfigured) return null;
 
-      return {
-        id: res.id,
-        title: res.title,
-        category: res.category,
-        specId: res.specialization_id,
-        semesterId: res.semester_id,
-        subjectId: res.subject_id,
-        author: res.author_name,
-        size: res.category === 'youtube' ? res.external_url : sizeStr,
-        fileName: res.file_name,
-        fileUrl,
-        filePath: res.file_path,
-        format: res.category === 'youtube' ? 'Vidéo' : (res.file_name?.split('.').pop()?.toUpperCase() || 'PDF'),
-        date: res.created_at ? res.created_at.split('T')[0] : '',
-        status: res.status,
-      };
-    })
-  );
+  const { data, error } = await supabase
+    .from('resources')
+    .select('*')
+    .eq('id', resourceId)
+    .maybeSingle();
 
-  return resourcesWithUrls;
+  if (error || !data) {
+    if (error) console.error('Error fetching resource detail:', error);
+    return null;
+  }
+
+  return formatResourceWithSignedUrl(data, 'label');
 }
 
 export async function getSearchableApprovedResources() {
@@ -339,7 +497,7 @@ export async function getSearchableApprovedResources() {
 
   if (error) throw error;
 
-  return data.map((resource) => ({
+  return (data || []).map((resource) => ({
     id: resource.id,
     title: resource.title,
     category: resource.category,
@@ -367,39 +525,7 @@ export async function getAdminUploads() {
     return [];
   }
 
-  const items = await Promise.all(
-    data.map(async (res) => {
-      let fileUrl = res.external_url;
-      if (res.file_path) {
-        const { data: signed } = await supabase.storage
-          .from('unishare-resources')
-          .createSignedUrl(res.file_path, 86400);
-        fileUrl = signed?.signedUrl || null;
-      }
-
-      const kb = (res.file_size || 0) / 1024;
-      const sizeStr = kb > 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${kb.toFixed(0)} KB`;
-
-      return {
-        id: res.id,
-        title: res.title,
-        category: res.category,
-        specId: res.specialization_id,
-        semesterId: res.semester_id,
-        subjectId: res.subject_id,
-        author: res.author_name,
-        size: res.category === 'youtube' ? 'Vidéo' : sizeStr,
-        fileName: res.file_name,
-        fileUrl,
-        filePath: res.file_path,
-        status: res.status,
-        rejectionReason: res.rejection_reason,
-        date: res.created_at ? res.created_at.split('T')[0] : '',
-      };
-    })
-  );
-
-  return items;
+  return Promise.all((data || []).map((res) => formatResourceWithSignedUrl(res, 'label')));
 }
 
 // Approve resource
@@ -473,7 +599,7 @@ export async function getAllProfiles() {
     return [];
   }
 
-  return data.map((p) => ({
+  return (data || []).map((p) => ({
     id: p.id,
     username: p.username,
     specialization: p.specialization,
@@ -509,7 +635,7 @@ export async function getUserContributions(userId) {
     return [];
   }
 
-  return data.map((res) => ({
+  return (data || []).map((res) => ({
     id: res.id,
     title: res.title,
     category: res.category,
@@ -537,7 +663,7 @@ export async function getPendingUploads() {
     return [];
   }
 
-  return data.map((res) => ({
+  return (data || []).map((res) => ({
     id: res.id,
     title: res.title,
     category: res.category,
@@ -550,23 +676,33 @@ export async function getPendingUploads() {
   }));
 }
 
-// 5. COMMENTS
-export async function fetchSubjectComments(subjectId) {
+// 5. COMMENTS (scoped by specialization_id, semester_id, subject_id)
+export async function fetchSubjectComments(specId, semesterId, subjectId) {
   if (!isSupabaseConfigured) return [];
 
-  const { data, error } = await supabase
+  let query = supabase
     .from('comments')
     .select('*')
     .eq('subject_id', subjectId)
     .order('created_at', { ascending: true });
+
+  if (specId && semesterId) {
+    query = query.or(
+      `and(specialization_id.eq.${specId},semester_id.eq.${semesterId}),specialization_id.is.null`
+    );
+  }
+
+  const { data, error } = await query;
 
   if (error) {
     console.error('Error fetching comments:', error);
     return [];
   }
 
-  return data.map((c) => ({
+  return (data || []).map((c) => ({
     id: c.id,
+    specId: c.specialization_id,
+    semesterId: c.semester_id,
     subjectId: c.subject_id,
     username: c.username,
     text: c.body,
@@ -574,7 +710,7 @@ export async function fetchSubjectComments(subjectId) {
   }));
 }
 
-export async function postSubjectComment(subjectId, text) {
+export async function postSubjectComment(specId, semesterId, subjectId, text) {
   if (!isSupabaseConfigured) throw new Error('Supabase is not configured.');
 
   const { data: { user } } = await supabase.auth.getUser();
@@ -591,6 +727,8 @@ export async function postSubjectComment(subjectId, text) {
   const { data, error } = await supabase
     .from('comments')
     .insert({
+      specialization_id: specId,
+      semester_id: semesterId,
       subject_id: subjectId,
       user_id: user.id,
       username,
@@ -603,6 +741,8 @@ export async function postSubjectComment(subjectId, text) {
 
   return {
     id: data.id,
+    specId: data.specialization_id,
+    semesterId: data.semester_id,
     subjectId: data.subject_id,
     username: data.username,
     text: data.body,

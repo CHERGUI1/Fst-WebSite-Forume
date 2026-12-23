@@ -11,6 +11,7 @@ import {
 } from '../data/mockData';
 import {
   getActiveProfile,
+  getFilieres,
   signOutUser,
   getUserContributions,
   getPendingUploads,
@@ -26,6 +27,7 @@ export default function Profile() {
   const [currentUser, setCurrentUser] = useState(() => getCurrentUser());
   const [pendingUploads, setPendingUploads] = useState([]);
   const [userContributions, setUserContributions] = useState([]);
+  const [filiereName, setFiliereName] = useState('');
   const [loading, setLoading] = useState(true);
 
   // Navigation to admin pages
@@ -47,6 +49,10 @@ export default function Profile() {
 
       try {
         if (isSupabaseConfigured) {
+          const allFilieres = await getFilieres();
+          const matched = allFilieres.find((f) => f.id === user.specialization);
+          if (matched) setFiliereName(matched.name);
+
           if (user.role === 'admin') {
             const pending = await getPendingUploads();
             setPendingUploads(pending);
@@ -148,7 +154,7 @@ export default function Profile() {
             <p className="text-sm text-slate-500 dark:text-zinc-400 mt-1">
               {currentUser.role === 'admin'
                 ? 'Administration de la plateforme'
-                : `Filière: ${specDetail?.name || 'Générale'} • Semestre: ${currentUser.level}`}
+                : `Filière: ${filiereName || specDetail?.name || 'Générale'} • Semestre: ${currentUser.level}`}
             </p>
           </div>
         </div>
@@ -300,6 +306,11 @@ export default function Profile() {
                     <p className="text-xs text-slate-400 dark:text-zinc-500 mt-1">
                       Partagé le {res.date} • Module: {res.subjectId}
                     </p>
+                    {res.status === 'rejected' && res.rejectionReason && (
+                      <p className="text-xs text-red-600 dark:text-red-400 mt-1 italic">
+                        Motif du refus : {res.rejectionReason}
+                      </p>
+                    )}
                   </div>
 
                   <span

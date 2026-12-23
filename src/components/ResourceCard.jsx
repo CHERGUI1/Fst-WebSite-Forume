@@ -14,15 +14,19 @@ export default function ResourceCard({ title, date, size, type, hasCorrection, d
             </span>
           )}
         </div>
-        <h4 className="font-medium text-sm text-slate-800 dark:text-zinc-100 mt-2 line-clamp-2 group-hover:text-blue-900 dark:group-hover:text-blue-400 transition">
-          {title}
-        </h4>
+        <Link to={detailPath} className="block">
+          <h4 className="font-medium text-sm text-slate-800 dark:text-zinc-100 mt-2 line-clamp-2 group-hover:text-blue-900 dark:group-hover:text-blue-400 transition">
+            {title}
+          </h4>
+        </Link>
       </div>
       <div className="flex items-center justify-between text-xs text-slate-400 dark:text-zinc-500 pt-2 border-t border-slate-100 dark:border-zinc-700/50">
         <span>{date} - {size}</span>
         {fileUrl ? (
           <a
             href={fileUrl}
+            target="_blank"
+            rel="noreferrer"
             download={fileName || title}
             className="text-emerald-600 dark:text-emerald-400 font-semibold hover:underline flex items-center gap-1"
             onClick={(e) => e.stopPropagation()}
@@ -30,7 +34,7 @@ export default function ResourceCard({ title, date, size, type, hasCorrection, d
             <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
             </svg>
-            تحميل
+            Télécharger
           </a>
         ) : (
           <Link to={detailPath} className="text-blue-900 dark:text-blue-400 font-semibold hover:underline">
@@ -41,4 +45,3 @@ export default function ResourceCard({ title, date, size, type, hasCorrection, d
     </div>
   );
 }
-

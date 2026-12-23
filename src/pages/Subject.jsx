@@ -19,6 +19,7 @@ import {
   fetchSubjectComments,
   postSubjectComment,
   getActiveProfile,
+  getSemesterSubjects,
 } from '../lib/supabaseService';
 
 export default function Subject() {
@@ -30,8 +31,12 @@ export default function Subject() {
 function SubjectContent({ specId, semesterId, subjectId }) {
   const [searchParams] = useSearchParams();
   const cycleId = searchParams.get('cycle') || 'deust';
-  const semester = getSemesterById(semesterId);
-  const subject = getSubjectById(specId, semesterId, subjectId);
+  const validSemesters = getSemestersForCycle(cycleId);
+  const semester = validSemesters.find((item) => item.id === semesterId) || getSemesterById(semesterId);
+
+  const [subject, setSubject] = useState(() => getSubjectById(specId, semesterId, subjectId) || null);
+  const [loadingSubject, setLoadingSubject] = useState(isSupabaseConfigured);
+
   const [currentUser, setCurrentUser] = useState(() => (
     isSupabaseConfigured ? null : getCurrentUser()
   ));
@@ -72,25 +77,31 @@ function SubjectContent({ specId, semesterId, subjectId }) {
     };
   }, []);
 
-  // جلب الموارد والتعليقات من Supabase عند فتح أو تغيير المادة
+  // جلب تفاصيل المادة والموارد والتعليقات من Supabase
   useEffect(() => {
     let isMounted = true;
     if (!isSupabaseConfigured) return undefined;
 
     const loadData = async () => {
       try {
-        const [cloudRes, cloudComments] = await Promise.all([
-          getSubjectApprovedResources(subjectId),
-          fetchSubjectComments(subjectId),
+        const [subjects, cloudRes, cloudComments] = await Promise.all([
+          getSemesterSubjects(cycleId, specId, semesterId),
+          getSubjectApprovedResources(specId, semesterId, subjectId),
+          fetchSubjectComments(specId, semesterId, subjectId),
         ]);
         if (isMounted) {
+          const foundSubject = subjects.find((s) => s.id === subjectId) || getSubjectById(specId, semesterId, subjectId) || null;
+          setSubject(foundSubject);
           setApprovedUploads(cloudRes);
           setComments(cloudComments);
         }
       } catch (err) {
         console.error('Error fetching subject data:', err);
       } finally {
-        if (isMounted) setLoadingResources(false);
+        if (isMounted) {
+          setLoadingSubject(false);
+          setLoadingResources(false);
+        }
       }
     };
 
@@ -99,12 +110,16 @@ function SubjectContent({ specId, semesterId, subjectId }) {
     return () => {
       isMounted = false;
     };
-  }, [specId, semesterId, subjectId]);
+  }, [cycleId, specId, semesterId, subjectId]);
 
-  if (!semester || !subject) return <Navigate to="/" replace />;
-  if (!getSemestersForCycle(cycleId).some((item) => item.id === semesterId)) {
+  if (!semester) return <Navigate to="/" replace />;
+  if (!validSemesters.some((item) => item.id === semesterId)) {
     return <Navigate to={`/specializations/${specId}?cycle=${cycleId}`} replace />;
   }
+  if (loadingSubject && !subject) {
+    return <p className="text-center py-10 text-slate-500">Chargement du module...</p>;
+  }
+  if (!subject) return <Navigate to={`/specializations/${specId}/semesters/${semesterId}?cycle=${cycleId}`} replace />;
 
   const detailPath = (category, resourceId) => (
     `/specializations/${specId}/semesters/${semesterId}/subjects/${subjectId}/resources/${category}/${resourceId}?cycle=${cycleId}`
@@ -124,19 +139,19 @@ function SubjectContent({ specId, semesterId, subjectId }) {
     setUploadError('');
 
     if (!uploadTitle.trim()) {
-      setUploadError('الرجاء إدخال عنوان للملف.');
+      setUploadError('Veuillez saisir un titre pour le document.');
       return;
     }
     if (uploadCategory !== 'youtube' && !uploadFile) {
-      setUploadError('الرجاء اختيار ملف للرفع.');
+      setUploadError('Veuillez sélectionner un fichier à téléverser.');
       return;
     }
     if (uploadCategory === 'youtube' && !uploadValue.trim()) {
-      setUploadError('الرجاء إدخال رابط الفيديو.');
+      setUploadError('Veuillez saisir le lien de la vidéo YouTube.');
       return;
     }
     if (uploadFile && uploadFile.size > 50 * 1024 * 1024) {
-      setUploadError('حجم الملف يتجاوز الحد الأقصى (50 MB).');
+      setUploadError('La taille du fichier dépasse la limite autorisée (50 Mo).');
       return;
     }
 
@@ -156,11 +171,11 @@ function SubjectContent({ specId, semesterId, subjectId }) {
         });
 
         if (currentUser?.role === 'admin') {
-          const fresh = await getSubjectApprovedResources(subjectId);
+          const fresh = await getSubjectApprovedResources(specId, semesterId, subjectId);
           setApprovedUploads(fresh);
-          setUploadSuccess('تم رفع الملف ونشره مباشرة في صفحة المادة.');
+          setUploadSuccess('Document téléversé et publié directement dans ce module.');
         } else {
-          setUploadSuccess('تم رفع الملف بنجاح إلى السحابة! سيظهر بعد معاينة المشرف وموافقته.');
+          setUploadSuccess('Document téléversé avec succès ! Il apparaîtra après validation par un modérateur.');
         }
       } else {
         let fileUrl = null;
@@ -169,7 +184,7 @@ function SubjectContent({ specId, semesterId, subjectId }) {
           fileUrl = await new Promise((resolve, reject) => {
             const reader = new FileReader();
             reader.onload = (ev) => resolve(ev.target.result);
-            reader.onerror = () => reject(new Error('فشل قراءة الملف'));
+            reader.onerror = () => reject(new Error('Impossible de lire le fichier.'));
             reader.readAsDataURL(uploadFile);
           });
           const kb = uploadFile.size / 1024;
@@ -190,9 +205,10 @@ function SubjectContent({ specId, semesterId, subjectId }) {
 
         if (currentUser?.role !== 'student') {
           approveResource(newRes.id);
-          setUploadSuccess('تم رفع الملف وتمت الموافقة تلقائياً.');
+          setApprovedUploads(getApprovedResources(subjectId));
+          setUploadSuccess('Document ajouté et approuvé automatiquement.');
         } else {
-          setUploadSuccess('تم رفع الملف بنجاح! سيظهر بعد موافقة المشرف.');
+          setUploadSuccess('Document envoyé ! Il apparaîtra après validation par un modérateur.');
         }
       }
 
@@ -202,7 +218,7 @@ function SubjectContent({ specId, semesterId, subjectId }) {
       const fileInput = document.getElementById('upload-file');
       if (fileInput) fileInput.value = '';
     } catch (err) {
-      setUploadError(err.message || 'حدث خطأ أثناء الرفع.');
+      setUploadError(err.message || 'Une erreur est survenue lors du téléversement.');
     } finally {
       setUploading(false);
     }
@@ -214,7 +230,7 @@ function SubjectContent({ specId, semesterId, subjectId }) {
 
     try {
       if (isSupabaseConfigured) {
-        const newC = await postSubjectComment(subjectId, commentText);
+        const newC = await postSubjectComment(specId, semesterId, subjectId, commentText);
         setComments((prev) => [...prev, newC]);
       } else {
         const newComment = addSubjectComment(subjectId, currentUser?.username || 'Étudiant', commentText);
@@ -327,7 +343,7 @@ function SubjectContent({ specId, semesterId, subjectId }) {
           <div className="flex items-center justify-between">
             <h3 className="font-bold text-lg text-slate-900 dark:text-white">Partager un document</h3>
             <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300 font-semibold">
-              Max 50 MB
+              Max 50 Mo
             </span>
           </div>
           <p className="text-xs text-slate-400 dark:text-zinc-500">
@@ -383,7 +399,7 @@ function SubjectContent({ specId, semesterId, subjectId }) {
               {uploadCategory === 'youtube' ? (
                 <div>
                   <label htmlFor="upload-value" className="block text-[10px] font-bold text-slate-400 dark:text-zinc-500 uppercase mb-1">
-                    رابط الفيديو (YouTube)
+                    Lien de la vidéo (YouTube)
                   </label>
                   <input
                     id="upload-value"
@@ -397,7 +413,7 @@ function SubjectContent({ specId, semesterId, subjectId }) {
               ) : (
                 <div>
                   <label htmlFor="upload-file" className="block text-[10px] font-bold text-slate-400 dark:text-zinc-500 uppercase mb-1">
-                    اختر الملف (PDF أو Word أو صورة — الحد الأقصى 50 MB)
+                    Fichier (PDF, Word, PowerPoint ou image — max 50 Mo)
                   </label>
                   <div className="relative">
                     <input
@@ -414,7 +430,7 @@ function SubjectContent({ specId, semesterId, subjectId }) {
                       {uploadFile ? (
                         <span className="text-emerald-600 dark:text-emerald-400 font-semibold truncate">{uploadFile.name} — {(uploadFile.size/1024).toFixed(0)} KB</span>
                       ) : (
-                        <span>اضغط لاختيار ملف...</span>
+                        <span>Cliquez pour sélectionner un fichier...</span>
                       )}
                     </div>
                   </div>
@@ -432,9 +448,9 @@ function SubjectContent({ specId, semesterId, subjectId }) {
                       <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
                       <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/>
                     </svg>
-                    جارٍ الرفع إلى السحابة...
+                    Téléversement en cours...
                   </>
-                ) : 'رفع الملف'}
+                ) : 'Téléverser le document'}
               </button>
             </form>
           ) : (

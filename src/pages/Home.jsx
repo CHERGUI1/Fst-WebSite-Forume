@@ -1,10 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
-  mockSpecializations,
   getFilieres as getLocalFilieres,
   resourceCategoryLabels,
-  getSubjectsData,
   getUploadedResources,
   getCurrentUser,
 } from '../data/mockData';
@@ -12,6 +10,7 @@ import { isSupabaseConfigured } from '../lib/supabase';
 import {
   getSearchableApprovedResources,
   getFilieres,
+  getAllSubjects,
   saveFiliere,
   removeFiliere,
   getActiveProfile,
@@ -23,15 +22,25 @@ const cycleLabels = {
   master: 'Master (MST)',
 };
 
+const cycleShortLabels = {
+  deust: 'DEUST',
+  licence: 'Licence',
+  master: 'Master',
+};
+
 export default function Home() {
   const { cycleId } = useParams();
   const isCyclePage = Boolean(cycleId);
   const isStudyCyclePage = cycleId === 'deust' || cycleId === 'licence' || cycleId === 'master';
   const cycleLabel = cycleLabels[cycleId] || cycleId?.toUpperCase();
 
-  const [currentUser, setCurrentUser] = useState(() => getCurrentUser());
+  const [currentUser, setCurrentUser] = useState(() => (
+    isSupabaseConfigured ? null : getCurrentUser()
+  ));
   const [searchQuery, setSearchQuery] = useState('');
   const [allResources, setAllResources] = useState([]);
+  const [allFilieres, setAllFilieres] = useState(() => getLocalFilieres());
+  const [allSubjects, setAllSubjects] = useState([]);
   const [filieres, setFilieres] = useState(() => getLocalFilieres(cycleId));
   const [filieresError, setFilieresError] = useState('');
 
@@ -45,9 +54,18 @@ export default function Home() {
 
   // مزامنة حالة المستخدم الحالي
   useEffect(() => {
-    getActiveProfile().then((p) => {
-      if (p) setCurrentUser(p);
-    });
+    let active = true;
+    getActiveProfile()
+      .then((profile) => {
+        if (active) setCurrentUser(profile);
+      })
+      .catch((error) => {
+        console.error('Error loading active profile:', error);
+        if (active) setCurrentUser(null);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   // جلب الشعب للطور المحدد
@@ -69,46 +87,54 @@ export default function Home() {
     };
   }, [cycleId]);
 
+  // جلب كل الشعب والمواد والموارد المعتمدة للبحث والإحصائيات
   useEffect(() => {
     let isMounted = true;
 
-    const loadResources = async () => {
+    const loadCatalogAndResources = async () => {
       try {
-        const resources = isSupabaseConfigured
-          ? await getSearchableApprovedResources()
-          : getUploadedResources().filter((resource) => resource.status === 'approved');
-        if (isMounted) setAllResources(resources);
+        const [loadedFilieres, loadedSubjects, resources] = await Promise.all([
+          getFilieres(),
+          getAllSubjects(),
+          isSupabaseConfigured
+            ? getSearchableApprovedResources()
+            : Promise.resolve(getUploadedResources().filter((resource) => resource.status === 'approved')),
+        ]);
+
+        if (isMounted) {
+          setAllFilieres(loadedFilieres);
+          setAllSubjects(loadedSubjects);
+          setAllResources(resources);
+        }
       } catch (error) {
-        console.error('Error loading searchable resources:', error);
+        console.error('Error loading searchable catalog:', error);
       }
     };
 
-    loadResources();
+    loadCatalogAndResources();
     return () => {
       isMounted = false;
     };
   }, []);
 
-  // تهيئة المواد للبحث وتسطيحها (Flattening)
-  const allSubjects = useMemo(() => {
-    const subjects = [];
-    Object.entries(getSubjectsData()).forEach(([specId, semesters]) => {
-      const spec = mockSpecializations.find((s) => s.id === specId);
-      if (!spec) return;
-      Object.entries(semesters).forEach(([semesterId, list]) => {
-        list.forEach((subject) => {
-          subjects.push({
-            ...subject,
-            specId,
-            specName: spec.name,
-            semesterId,
-          });
-        });
-      });
+  const filiereMap = useMemo(() => {
+    const map = new Map();
+    allFilieres.forEach((f) => {
+      map.set(`${f.cycleId}:${f.id}`, f);
+      if (!map.has(f.id)) map.set(f.id, f);
     });
+    return map;
+  }, [allFilieres]);
 
-    return subjects;
-  }, []);
+  const enrichedSubjects = useMemo(() => {
+    return allSubjects.map((sub) => {
+      const spec = filiereMap.get(`${sub.cycleId}:${sub.specId}`) || filiereMap.get(sub.specId);
+      return {
+        ...sub,
+        specName: spec?.name || sub.specId,
+      };
+    });
+  }, [allSubjects, filiereMap]);
 
   const query = searchQuery.trim().toLowerCase();
 
@@ -116,13 +142,13 @@ export default function Home() {
   const searchResults = useMemo(() => {
     if (!query) return { specs: [], subjects: [], resources: [] };
 
-    const specs = mockSpecializations.filter(
+    const specs = allFilieres.filter(
       (spec) =>
         spec.name.toLowerCase().includes(query) ||
-        spec.description.toLowerCase().includes(query)
+        (spec.description && spec.description.toLowerCase().includes(query))
     );
 
-    const subjects = allSubjects.filter(
+    const subjects = enrichedSubjects.filter(
       (sub) =>
         sub.name.toLowerCase().includes(query) ||
         sub.specName.toLowerCase().includes(query)
@@ -136,7 +162,7 @@ export default function Home() {
     );
 
     return { specs, subjects, resources };
-  }, [query, allSubjects, allResources]);
+  }, [query, allFilieres, enrichedSubjects, allResources]);
 
   const hasResults =
     searchResults.specs.length > 0 ||
@@ -175,6 +201,7 @@ export default function Home() {
     try {
       await removeFiliere(filiere.id, cycleId);
       setFilieres((prev) => prev.filter((item) => item.id !== filiere.id));
+      setAllFilieres((prev) => prev.filter((item) => !(item.id === filiere.id && item.cycleId === cycleId)));
     } catch (err) {
       console.error('Error removing filière:', err);
       alert(`Erreur lors de la suppression: ${err.message}`);
@@ -210,8 +237,12 @@ export default function Home() {
         setFilieres((prev) =>
           prev.map((item) => (item.id === editingFiliere.id ? newFiliere : item))
         );
+        setAllFilieres((prev) =>
+          prev.map((item) => (item.id === editingFiliere.id && item.cycleId === editingFiliere.cycleId ? newFiliere : item))
+        );
       } else {
         setFilieres((prev) => [...prev, newFiliere]);
+        setAllFilieres((prev) => [...prev, newFiliere]);
       }
       setIsModalOpen(false);
     } catch (err) {
@@ -284,8 +315,8 @@ export default function Home() {
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         {searchResults.specs.map((spec) => (
                           <Link
-                            key={spec.id}
-                            to={`/specializations/${spec.id}`}
+                            key={`${spec.cycleId}-${spec.id}`}
+                            to={`/specializations/${spec.id}?cycle=${spec.cycleId}`}
                             className="p-3 bg-slate-50 dark:bg-zinc-900/50 border border-slate-100 dark:border-zinc-800 rounded-xl hover:border-blue-900 dark:hover:border-blue-500 hover:bg-slate-100 dark:hover:bg-zinc-900 transition flex items-center justify-between"
                           >
                             <div className="min-w-0 pr-2">
@@ -297,7 +328,7 @@ export default function Home() {
                               </p>
                             </div>
                             <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-50 dark:bg-blue-950/50 text-blue-900 dark:text-blue-300 flex-shrink-0">
-                              Spécialité
+                              {cycleShortLabels[spec.cycleId] || 'Spécialité'}
                             </span>
                           </Link>
                         ))}
@@ -313,8 +344,8 @@ export default function Home() {
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         {searchResults.subjects.map((sub) => (
                           <Link
-                            key={`${sub.specId}-${sub.semesterId}-${sub.id}`}
-                            to={`/specializations/${sub.specId}/semesters/${sub.semesterId}/subjects/${sub.id}`}
+                            key={`${sub.cycleId}-${sub.specId}-${sub.semesterId}-${sub.id}`}
+                            to={`/specializations/${sub.specId}/semesters/${sub.semesterId}/subjects/${sub.id}?cycle=${sub.cycleId}`}
                             className="p-3 bg-slate-50 dark:bg-zinc-900/50 border border-slate-100 dark:border-zinc-800 rounded-xl hover:border-blue-900 dark:hover:border-blue-500 hover:bg-slate-100 dark:hover:bg-zinc-900 transition flex items-center justify-between"
                           >
                             <div className="min-w-0 pr-2">
@@ -342,7 +373,9 @@ export default function Home() {
                       <div className="grid grid-cols-1 gap-3">
                         {searchResults.resources.map((res) => {
                           const categoryLabel = resourceCategoryLabels[res.category] || 'Document';
-                          const resourceCycle = ['S5', 'S6'].includes(res.semesterId) ? 'licence' : 'deust';
+                          const matchedFiliere = filiereMap.get(res.specId);
+                          const resourceCycle = matchedFiliere?.cycleId
+                            || (['S5', 'S6'].includes(res.semesterId) ? 'licence' : 'deust');
                           const detailPath = `/specializations/${res.specId}/semesters/${res.semesterId}/subjects/${res.subjectId}?cycle=${resourceCycle}`;
                           return (
                             <Link
@@ -373,7 +406,7 @@ export default function Home() {
           ) : (
             <section className="grid grid-cols-2 md:grid-cols-3 gap-4 max-w-4xl mx-auto text-center">
               {[
-                { label: 'Spécialités', val: mockSpecializations.length },
+                { label: 'Spécialités', val: allFilieres.length },
                 { label: 'Ressources disponibles', val: allResources.length },
                 { label: 'Matières', val: allSubjects.length },
               ].map((metric) => (
@@ -425,7 +458,7 @@ export default function Home() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               {filieres.map((spec) => (
                 <div
-                  key={spec.id}
+                  key={`${spec.cycleId}-${spec.id}`}
                   className="relative p-5 bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-2xl hover:shadow-md transition group flex flex-col justify-between"
                 >
                   <Link
@@ -485,7 +518,7 @@ export default function Home() {
               <h3 className="text-lg font-bold text-slate-900 dark:text-white">
                 {modalMode === 'add'
                   ? `Ajouter une filière (${cycleLabels[cycleId] || cycleId})`
-                  : `Modifier la filière`}
+                  : 'Modifier la filière'}
               </h3>
               <button
                 onClick={() => setIsModalOpen(false)}

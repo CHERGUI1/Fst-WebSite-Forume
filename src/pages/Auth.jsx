@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { loginUser, registerUser, mockSpecializations } from '../data/mockData';
+import { loginUser, registerUser, getFilieres as getLocalFilieres } from '../data/mockData';
 import {
+  getFilieres,
   requestPasswordReset,
   resendSignupConfirmation,
   signInUser,
@@ -25,7 +26,8 @@ export default function Auth() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [passwordConfirmation, setPasswordConfirmation] = useState('');
-  const [specialization, setSpecialization] = useState('genie-informatique');
+  const [filieres, setFilieres] = useState(() => getLocalFilieres());
+  const [specialization, setSpecialization] = useState('mip');
   const [level, setLevel] = useState('S1');
 
   // تنبيهات الخطأ والنجاح
@@ -35,6 +37,21 @@ export default function Auth() {
   const semesters = ['S1', 'S2', 'S3', 'S4', 'S5', 'S6'];
 
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    getFilieres()
+      .then((items) => {
+        if (active && items.length > 0) {
+          setFilieres(items);
+          setSpecialization((prev) => (items.some((f) => f.id === prev) ? prev : items[0].id));
+        }
+      })
+      .catch((err) => console.error('Error loading filières for signup:', err));
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!isSupabaseConfigured) return undefined;
@@ -287,8 +304,8 @@ export default function Auth() {
                       onChange={(e) => setSpecialization(e.target.value)}
                       className="w-full px-3 py-2.5 bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-900 dark:focus:ring-blue-600 focus:border-transparent transition text-slate-900 dark:text-white"
                     >
-                      {mockSpecializations.map((spec) => (
-                        <option key={spec.id} value={spec.id}>
+                      {filieres.map((spec) => (
+                        <option key={`${spec.cycleId}-${spec.id}`} value={spec.id}>
                           {spec.name}
                         </option>
                       ))}
