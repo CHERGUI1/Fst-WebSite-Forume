@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { getCurrentUser } from '../data/mockData';
-import { getActiveProfile } from '../lib/supabaseService';
+import { getActiveProfile, getPendingUploadsCount, isStaffRole } from '../lib/supabaseService';
 
 
 const cycles = [
@@ -12,14 +12,28 @@ const cycles = [
 
 export default function Layout({ children }) {
   const [currentUser, setCurrentUser] = useState(() => getCurrentUser());
+  const [pendingCount, setPendingCount] = useState(0);
 
   useEffect(() => {
+    let active = true;
     getActiveProfile().then((p) => {
+      if (!active) return;
       setCurrentUser(p);
+      if (isStaffRole(p?.role)) {
+        getPendingUploadsCount().then((count) => {
+          if (active) setPendingCount(count);
+        });
+      } else {
+        setPendingCount(0);
+      }
     }).catch((error) => {
       console.error('Error loading active profile:', error);
-      setCurrentUser(null);
+      if (active) {
+        setCurrentUser(null);
+        setPendingCount(0);
+      }
     });
+    return () => { active = false; };
   }, []);
 
   const [darkMode, setDarkMode] = useState(() => {
@@ -103,7 +117,15 @@ export default function Layout({ children }) {
                     <span className="w-5 h-5 rounded-full bg-blue-100 dark:bg-blue-950 flex items-center justify-center text-[10px] font-bold text-blue-900 dark:text-blue-300">
                       {currentUser.username.substring(0, 2).toUpperCase()}
                     </span>
-                    {currentUser.username}
+                    <span>{currentUser.username}</span>
+                    {pendingCount > 0 && (
+                      <span
+                        title={`${pendingCount} document(s) en attente de validation`}
+                        className="ml-0.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-bold leading-none"
+                      >
+                        {pendingCount}
+                      </span>
+                    )}
                   </NavLink>
                 </>
               ) : (

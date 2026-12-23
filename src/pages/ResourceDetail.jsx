@@ -112,10 +112,14 @@ export default function ResourceDetail() {
             href={resource.fileUrl}
             target="_blank"
             rel="noreferrer"
-            download={resource.category === 'youtube' ? undefined : (resource.fileName || resource.title)}
+            download={resource.isExternalLink ? undefined : (resource.fileName || resource.title)}
             className="px-4 py-2 rounded-lg bg-blue-900 dark:bg-blue-600 text-white hover:bg-blue-800 dark:hover:bg-blue-500 transition text-sm font-medium"
           >
-            {resource.category === 'youtube' ? 'Ouvrir la vidéo' : 'Télécharger'}
+            {resource.category === 'youtube'
+              ? 'Ouvrir la vidéo'
+              : resource.isExternalLink
+                ? 'Ouvrir le lien'
+                : 'Télécharger'}
           </a>
         )}
       </div>

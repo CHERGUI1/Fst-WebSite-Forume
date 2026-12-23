@@ -4,7 +4,46 @@
 
 ---
 
-## [v1.3.0] — 2026-12-23 *(قيد الحفظ في Git — التغييرات المحلية + قاعدة البيانات مفعّلة)*
+## [v1.5.0] — 2026-12-23 — المرحلة 2: العارض المدمج، رتبة `moderator`، وأدوات الأدمن الكاملة *(قيد الرفع إلى Git)*
+
+> **قاعدة البيانات:** تم تطبيق Migration `moderator_role_and_self_profile` ([202612230003_moderator_role_and_self_profile.sql](supabase/migrations/202612230003_moderator_role_and_self_profile.sql)) مباشرة على مشروع Supabase (`uwaymlwpeypeyrxjhrhv`) والتحقق عبر Advisors (صفر تحذيرات RLS أو Security Definer).
+
+### التعديلات والميزات المطبّقة
+- **عارض الملفات المدمج (In-App Preview Modal — تجربة أسرع بدون مغادرة UniShare):**
+  - إنشاء [src/lib/previewUtils.js](src/lib/previewUtils.js) و [src/components/ResourcePreviewModal.jsx](src/components/ResourcePreviewModal.jsx).
+  - الضغط على أي بطاقة ملف أو فيديو YouTube في `Subject.jsx` أو `AdminUploads.jsx` يفتح المعاينة فوراً داخل UniShare مع زر **Télécharger** مباشر (تحويل تلقائي لروابط Google Drive إلى `/preview` للمعاينة و `uc?export=download` للتحميل المباشر، وتضمين مشغّل YouTube وملفات PDF والصور من Supabase).
+- **ترتيب وتفعيل الرتب (`student` → `moderator` → `admin`):**
+  - إضافة دالتي `private.is_moderator_or_admin()` و `private.get_my_role()` في مخطط `private` غير المكشوف.
+  - تحديث سياسات RLS بحيث يستطيع **`moderator`** نشر ملفاته مباشرة، ومعاينة وقبول/رفض وتعديل ملفات الطلاب، وحذف التعليقات المسيئة — مع إبقاء إدارة الحسابات والشعب والحذف النهائي حصراً لـ **`admin`**.
+  - السماح للطالب بتحديث شعبته ومستواه (`specialization`, `level`) من `Profile.jsx` بأمان دون إمكانية تغيير رتبته (`role`) ودون أي تكرار لانهائي في RLS.
+- **أدوات الأدمن والمشرف وتجربة الهاتف:**
+  - `src/components/Layout.jsx`: إضافة **شارة تنبيه حمراء (Badge)** بعدد الملفات قيد الانتظار بجانب اسم الأدمن/المشرف.
+  - `src/pages/AdminUploads.jsx`: إضافة **مؤشر مساحة تخزين Supabase Storage** وعداد الملفات الجاهزة للأرشفة إلى Google Drive + **تبويبات التصفية** (`En attente` / `Approuvés` / `Rejetés` / `Tous`) + **نافذة تعديل الملف قبل القبول** (`Modifier` / `Enregistrer & Approuver`) + **بطاقات مريحة للهاتف** + زر معاينة مدمج.
+  - `src/pages/AdminUsers.jsx`: واجهة بطاقات للهاتف + بحث فوري + تسلسل رتب نظيف (`Étudiant` → `Modérateur` → `Administrateur`).
+  - `src/pages/Subject.jsx`: إضافة زر حذف التعليقات لصاحب التعليق وللمشرفين/الأدمن.
+  - `src/pages/Profile.jsx`: إمكانية تغيير الشعبة والسداسي للطالب + دعم مساحة الإشراف لرتبة `moderator`.
+
+---
+
+## [v1.4.0] — 2026-12-23 — المرحلة 1: الأداء وتجربة الهاتف والروابط الخارجية
+
+> **قاعدة البيانات:** تم تطبيق Migration `allow_external_resource_links` ([202612230002_allow_external_resource_links.sql](supabase/migrations/202612230002_allow_external_resource_links.sql)) مباشرة على مشروع Supabase (`uwaymlwpeypeyrxjhrhv`).
+
+### التعديلات والتحسينات المطبّقة
+- **الأداء (Performance Optimization):**
+  - استبدال طلبات `createSignedUrl` المتعددة بطلب دفعي واحد **`createSignedUrls()`** في `src/lib/supabaseService.js` (طلب شبكة واحد بدل N طلبات لكل ملف في صفحة المادة ولوحة الأدمن).
+  - إضافة **ذاكرة مؤقتة (In-Memory Cache)** لمدة 60 ثانية لقائمة الشعب `getFilieres` مع مسح فوري عند أي تعديل/حذف لتسريع التنقل بين الصفحات.
+  - تفعيل **Code Splitting (`React.lazy` + `Suspense`)** في `src/App.jsx` لفصل صفحات الإدارة والمصادقة والمواد عن الحزمة الأولية (`Home`).
+- **تجربة الهاتف والوصول السريع (Mobile-First UX):**
+  - إضافة بطاقة اختصار شخصي في `src/pages/Home.jsx` للطالب المسجّل (**Accès rapide : Mes modules**) حسب شعبته ومستواه، وبطاقات واضحة للأطوار الثلاثة (**DEUST / Licence / Master**) تحت خانة البحث مباشرة.
+  - إضافة **تبويبات تصفية سريعة مع عدّاد** (`Tout / Cours / TD / Examens / Vidéos`) في `src/pages/Subject.jsx` لتقليل التمرير الطويل على الهاتف.
+- **دعم الروابط الخارجية للملفات الكبيرة (حماية مساحة 1GB المجانية):**
+  - تحديث قيد `resources_file_or_link` في Supabase للسماح بروابط خارجية (`Google Drive / OneDrive / Mega`) في `courses`, `td`, `exams`.
+  - إضافة خيار التبديل بين **Fichier (≤ 50 Mo)** و **Lien externe (Drive / Mega)** في نموذج الرفع داخل `src/pages/Subject.jsx` وتحديث `ResourceCard.jsx` و `ResourceDetail.jsx` لفتح الروابط الخارجية بزر **Ouvrir**.
+
+---
+
+## [v1.3.0] — 2026-12-23 — مزامنة المواد والأمان في Supabase
 
 > **ملاحظة:** تم تطبيق تحديثات قاعدة البيانات مباشرة على مشروع Supabase (`uwaymlwpeypeyrxjhrhv`) عبر Migration باسم `sync_subjects_and_security_fixes` (ملف [202612230001_sync_subjects_and_fixes.sql](supabase/migrations/202612230001_sync_subjects_and_fixes.sql)). يتبقى عمل `git commit` و `git push` لرفع تعديلات الواجهة إلى GitHub/Vercel.
 

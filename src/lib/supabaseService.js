@@ -11,6 +11,13 @@ import {
 } from '../data/mockData';
 
 const CURRENT_USER_KEY = 'unishare_current_user';
+const CACHE_TTL_MS = 60_000; // 1 minute in-memory cache for fast mobile navigation
+
+let filieresCache = { data: null, timestamp: 0 };
+
+const invalidateFilieresCache = () => {
+  filieresCache = { data: null, timestamp: 0 };
+};
 
 const mapFiliere = (row) => ({
   id: row.id,
@@ -28,16 +35,26 @@ const mapSubject = (row) => ({
   semesterId: row.semester_id,
 });
 
-// 0. FILIÈRES
-export async function getFilieres(cycleId = null) {
+// 0. FILIÈRES (with lightweight in-memory cache)
+export async function getFilieres(cycleId = null, { forceRefresh = false } = {}) {
   if (!isSupabaseConfigured) {
     return getLocalFilieres(cycleId);
   }
-  let query = supabase.from('filieres').select('*').order('name');
-  if (cycleId) query = query.eq('cycle_id', cycleId);
-  const { data, error } = await query;
+
+  const now = Date.now();
+  if (!forceRefresh && filieresCache.data && now - filieresCache.timestamp < CACHE_TTL_MS) {
+    return cycleId
+      ? filieresCache.data.filter((item) => item.cycleId === cycleId)
+      : filieresCache.data;
+  }
+
+  const { data, error } = await supabase.from('filieres').select('*').order('name');
   if (error) throw error;
-  return (data || []).map(mapFiliere);
+
+  const mapped = (data || []).map(mapFiliere);
+  filieresCache = { data: mapped, timestamp: now };
+
+  return cycleId ? mapped.filter((item) => item.cycleId === cycleId) : mapped;
 }
 
 export async function saveFiliere(filiere, original = null) {
@@ -53,12 +70,14 @@ export async function saveFiliere(filiere, original = null) {
     ? await supabase.from('filieres').update(row).eq('id', original.id).eq('cycle_id', original.cycleId)
     : await supabase.from('filieres').insert(row);
   if (error) throw error;
+  invalidateFilieresCache();
 }
 
 export async function removeFiliere(id, cycleId) {
   if (!isSupabaseConfigured) return deleteLocalFiliere(id, cycleId);
   const { error } = await supabase.from('filieres').delete().eq('id', id).eq('cycle_id', cycleId);
   if (error) throw error;
+  invalidateFilieresCache();
 }
 
 // 0b. SUBJECTS / MODULES
@@ -330,18 +349,55 @@ export async function getActiveProfile() {
   return fallback;
 }
 
-// 2. RESOURCES & UPLOADS
-async function formatResourceWithSignedUrl(res, youtubeSizeMode = 'url') {
-  let fileUrl = res.external_url;
-  if (res.file_path) {
-    const { data: signed } = await supabase.storage
-      .from('unishare-resources')
-      .createSignedUrl(res.file_path, 86400); // 24 hours
-    fileUrl = signed?.signedUrl || null;
+export const isStaffRole = (role) => role === 'admin' || role === 'moderator';
+
+export async function updateMyAcademicProfile(specialization, level) {
+  if (!isSupabaseConfigured) {
+    const raw = localStorage.getItem(CURRENT_USER_KEY);
+    if (!raw) return null;
+    const updated = { ...JSON.parse(raw), specialization, level };
+    localStorage.setItem(CURRENT_USER_KEY, JSON.stringify(updated));
+    return updated;
   }
+
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error('Veuillez vous connecter.');
+
+  const { data, error } = await supabase
+    .from('profiles')
+    .update({ specialization, level })
+    .eq('id', user.id)
+    .select('*')
+    .single();
+
+  if (error) throw error;
+  localStorage.setItem(CURRENT_USER_KEY, JSON.stringify(data));
+  return data;
+}
+
+// 2. RESOURCES & UPLOADS (with batched createSignedUrls for mobile performance)
+function formatResourceRow(res, signedUrl = null, youtubeSizeMode = 'url') {
+  const isExternalDoc = res.category !== 'youtube' && !res.file_path && Boolean(res.external_url);
+  const fileUrl = res.file_path ? signedUrl : res.external_url;
 
   const kb = (res.file_size || 0) / 1024;
   const sizeStr = kb > 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${kb.toFixed(0)} KB`;
+
+  let displaySize = sizeStr;
+  if (res.category === 'youtube') {
+    displaySize = youtubeSizeMode === 'label' ? 'Vidéo' : res.external_url;
+  } else if (isExternalDoc) {
+    displaySize = 'Lien externe';
+  }
+
+  let format = 'PDF';
+  if (res.category === 'youtube') {
+    format = 'Vidéo';
+  } else if (isExternalDoc) {
+    format = 'Lien';
+  } else if (res.file_name) {
+    format = res.file_name.split('.').pop()?.toUpperCase() || 'PDF';
+  }
 
   return {
     id: res.id,
@@ -351,15 +407,44 @@ async function formatResourceWithSignedUrl(res, youtubeSizeMode = 'url') {
     semesterId: res.semester_id,
     subjectId: res.subject_id,
     author: res.author_name,
-    size: res.category === 'youtube' ? (youtubeSizeMode === 'label' ? 'Vidéo' : res.external_url) : sizeStr,
+    size: displaySize,
+    fileSizeBytes: res.file_size || 0,
     fileName: res.file_name,
     fileUrl,
     filePath: res.file_path,
-    format: res.category === 'youtube' ? 'Vidéo' : (res.file_name?.split('.').pop()?.toUpperCase() || 'PDF'),
+    isExternalLink: isExternalDoc || res.category === 'youtube',
+    format,
     date: res.created_at ? res.created_at.split('T')[0] : '',
     status: res.status,
     rejectionReason: res.rejection_reason,
   };
+}
+
+async function attachBatchSignedUrls(rows, youtubeSizeMode = 'url') {
+  if (!rows || rows.length === 0) return [];
+
+  const filePaths = [...new Set(rows.map((r) => r.file_path).filter(Boolean))];
+  const urlByPath = new Map();
+
+  if (filePaths.length > 0) {
+    const { data: signedList, error: signError } = await supabase.storage
+      .from('unishare-resources')
+      .createSignedUrls(filePaths, 86400); // 1 single HTTP request for all files!
+
+    if (signError) {
+      console.warn('Batch signed URL warning:', signError);
+    } else if (Array.isArray(signedList)) {
+      signedList.forEach((entry) => {
+        if (entry?.path && entry?.signedUrl) {
+          urlByPath.set(entry.path, entry.signedUrl);
+        }
+      });
+    }
+  }
+
+  return rows.map((res) =>
+    formatResourceRow(res, res.file_path ? (urlByPath.get(res.file_path) || null) : null, youtubeSizeMode)
+  );
 }
 
 export async function uploadResource({
@@ -370,6 +455,7 @@ export async function uploadResource({
   subjectId,
   file = null,
   youtubeUrl = null,
+  externalUrl = null,
   authorName = 'Étudiant',
 }) {
   if (!isSupabaseConfigured) throw new Error('Supabase is not configured.');
@@ -380,9 +466,18 @@ export async function uploadResource({
   let filePath = null;
   let fileName = null;
   let fileSize = null;
+  const finalExternalUrl = category === 'youtube'
+    ? (youtubeUrl || externalUrl || '').trim() || null
+    : (externalUrl || '').trim() || null;
 
-  if (category !== 'youtube') {
-    if (!file) throw new Error('Veuillez sélectionner un fichier.');
+  if (category === 'youtube') {
+    if (!finalExternalUrl) throw new Error('Veuillez saisir le lien de la vidéo.');
+  } else if (finalExternalUrl) {
+    if (!/^https?:\/\//i.test(finalExternalUrl)) {
+      throw new Error('Le lien externe doit commencer par https:// ou http://');
+    }
+  } else {
+    if (!file) throw new Error('Veuillez sélectionner un fichier ou fournir un lien externe.');
 
     fileName = file.name;
     fileSize = file.size;
@@ -400,14 +495,13 @@ export async function uploadResource({
     if (uploadError) throw new Error(`Erreur de téléversement: ${uploadError.message}`);
   }
 
-  // Insert resource record
   const { data: profile } = await supabase
     .from('profiles')
     .select('role, username')
     .eq('id', user.id)
     .single();
 
-  const isAdmin = profile?.role === 'admin';
+  const isStaff = isStaffRole(profile?.role);
   const finalAuthor = profile?.username || authorName;
 
   const { data: inserted, error: insertError } = await supabase
@@ -423,14 +517,13 @@ export async function uploadResource({
       file_path: filePath,
       file_name: fileName,
       file_size: fileSize,
-      external_url: category === 'youtube' ? youtubeUrl : null,
-      status: isAdmin ? 'approved' : 'pending',
+      external_url: finalExternalUrl,
+      status: isStaff ? 'approved' : 'pending',
     })
     .select()
     .single();
 
   if (insertError) {
-    // Clean up orphaned file from Storage if DB insert fails
     if (filePath) {
       try {
         await supabase.storage.from('unishare-resources').remove([filePath]);
@@ -465,7 +558,7 @@ export async function getSubjectApprovedResources(specId, semesterId, subjectId)
     return [];
   }
 
-  return Promise.all((data || []).map((res) => formatResourceWithSignedUrl(res, 'url')));
+  return attachBatchSignedUrls(data, 'url');
 }
 
 // Fetch single resource details by ID (for ResourceDetail page)
@@ -483,7 +576,8 @@ export async function getResourceById(resourceId) {
     return null;
   }
 
-  return formatResourceWithSignedUrl(data, 'label');
+  const [formatted] = await attachBatchSignedUrls([data], 'label');
+  return formatted || null;
 }
 
 export async function getSearchableApprovedResources() {
@@ -505,13 +599,17 @@ export async function getSearchableApprovedResources() {
     semesterId: resource.semester_id,
     subjectId: resource.subject_id,
     author: resource.author_name,
-    size: resource.file_size ? `${(resource.file_size / (1024 * 1024)).toFixed(1)} MB` : '',
+    size: resource.file_size
+      ? `${(resource.file_size / (1024 * 1024)).toFixed(1)} MB`
+      : resource.external_url && resource.category !== 'youtube'
+        ? 'Lien externe'
+        : '',
     channel: resource.category === 'youtube' ? 'YouTube' : null,
     date: resource.created_at ? resource.created_at.split('T')[0] : '',
   }));
 }
 
-// Fetch all resources for admin moderation
+// Fetch all resources for admin moderation (batched signed URLs)
 export async function getAdminUploads() {
   if (!isSupabaseConfigured) return [];
 
@@ -525,7 +623,40 @@ export async function getAdminUploads() {
     return [];
   }
 
-  return Promise.all((data || []).map((res) => formatResourceWithSignedUrl(res, 'label')));
+  return attachBatchSignedUrls(data, 'label');
+}
+
+// Update resource metadata (edit title, category, filière, semester, module before/after approval)
+export async function updateResourceDetails(resourceId, { title, category, specId, semesterId, subjectId }) {
+  if (!isSupabaseConfigured) return;
+
+  const updates = {
+    title: title.trim(),
+    category,
+    specialization_id: specId,
+    semester_id: semesterId,
+    subject_id: subjectId,
+  };
+
+  const { error } = await supabase
+    .from('resources')
+    .update(updates)
+    .eq('id', resourceId);
+
+  if (error) throw error;
+}
+
+// Lightweight pending count for navbar badge
+export async function getPendingUploadsCount() {
+  if (!isSupabaseConfigured) return 0;
+
+  const { count, error } = await supabase
+    .from('resources')
+    .select('id', { count: 'exact', head: true })
+    .eq('status', 'pending');
+
+  if (error) return 0;
+  return count || 0;
 }
 
 // Approve resource
@@ -701,6 +832,7 @@ export async function fetchSubjectComments(specId, semesterId, subjectId) {
 
   return (data || []).map((c) => ({
     id: c.id,
+    userId: c.user_id,
     specId: c.specialization_id,
     semesterId: c.semester_id,
     subjectId: c.subject_id,
@@ -741,6 +873,7 @@ export async function postSubjectComment(specId, semesterId, subjectId, text) {
 
   return {
     id: data.id,
+    userId: data.user_id,
     specId: data.specialization_id,
     semesterId: data.semester_id,
     subjectId: data.subject_id,
@@ -748,4 +881,15 @@ export async function postSubjectComment(specId, semesterId, subjectId, text) {
     text: data.body,
     date: new Date(data.created_at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }),
   };
+}
+
+export async function deleteSubjectComment(commentId) {
+  if (!isSupabaseConfigured) return;
+
+  const { error } = await supabase
+    .from('comments')
+    .delete()
+    .eq('id', commentId);
+
+  if (error) throw error;
 }

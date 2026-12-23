@@ -1,0 +1,153 @@
+import { useEffect } from 'react';
+import { getResourcePreviewInfo } from '../lib/previewUtils';
+
+export default function ResourcePreviewModal({ resource, onClose }) {
+  useEffect(() => {
+    if (!resource) return undefined;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [resource, onClose]);
+
+  if (!resource) return null;
+
+  const preview = getResourcePreviewInfo(resource);
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs p-0 sm:p-4"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label={resource.title}
+    >
+      <div
+        className="w-full h-full sm:h-[90vh] sm:max-w-5xl bg-white dark:bg-zinc-900 sm:rounded-2xl border border-slate-200 dark:border-zinc-700 shadow-2xl flex flex-col overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Top bar */}
+        <header className="flex items-center justify-between gap-3 px-4 py-3 border-b border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 flex-shrink-0">
+          <div className="min-w-0 flex-1">
+            <h3 className="font-bold text-sm sm:text-base text-slate-900 dark:text-white truncate">
+              {resource.title}
+            </h3>
+            <p className="text-[11px] text-slate-500 dark:text-zinc-400 truncate">
+              {resource.author || 'UniShare'}
+              {resource.date ? ` • ${resource.date}` : ''}
+              {resource.size && resource.category !== 'youtube' ? ` • ${resource.size}` : ''}
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2 flex-shrink-0">
+            {preview.downloadUrl && (
+              <a
+                href={preview.downloadUrl}
+                target="_blank"
+                rel="noreferrer"
+                download={resource.fileName || resource.title}
+                className="px-3 py-1.5 rounded-lg bg-blue-900 dark:bg-blue-600 hover:bg-blue-800 dark:hover:bg-blue-500 text-white text-xs font-semibold transition inline-flex items-center gap-1.5 shadow-xs"
+              >
+                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                </svg>
+                <span>Télécharger</span>
+              </a>
+            )}
+
+            {preview.openUrl && (
+              <a
+                href={preview.openUrl}
+                target="_blank"
+                rel="noreferrer"
+                title="Ouvrir dans un nouvel onglet"
+                className="p-2 rounded-lg bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 hover:bg-slate-200 dark:hover:bg-zinc-700 transition"
+              >
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                </svg>
+              </a>
+            )}
+
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Fermer l’aperçu"
+              className="p-2 rounded-lg bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 hover:bg-red-100 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400 transition cursor-pointer"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+        </header>
+
+        {/* Preview body */}
+        <div className="flex-1 bg-slate-100 dark:bg-zinc-950 overflow-auto flex items-center justify-center">
+          {preview.kind === 'iframe' && preview.embedUrl ? (
+            <iframe
+              src={preview.embedUrl}
+              title={resource.title}
+              className="w-full h-full border-0 bg-white"
+              allow="autoplay; fullscreen"
+            />
+          ) : preview.kind === 'youtube' && preview.embedUrl ? (
+            <div className="w-full max-w-4xl aspect-video p-2 sm:p-6">
+              <iframe
+                src={preview.embedUrl}
+                title={resource.title}
+                className="w-full h-full rounded-xl border-0 shadow-lg"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+              />
+            </div>
+          ) : preview.kind === 'image' && preview.embedUrl ? (
+            <img
+              src={preview.embedUrl}
+              alt={resource.title}
+              className="max-w-full max-h-full object-contain p-4"
+            />
+          ) : (
+            <div className="text-center max-w-md p-8 space-y-4">
+              <div className="w-14 h-14 rounded-2xl bg-blue-100 dark:bg-blue-950 text-blue-900 dark:text-blue-400 flex items-center justify-center mx-auto font-bold text-lg">
+                {resource.format || 'DOC'}
+              </div>
+              <p className="text-sm text-slate-600 dark:text-zinc-300">
+                L’aperçu intégré n’est pas disponible pour ce format. Vous pouvez l’ouvrir ou le télécharger directement.
+              </p>
+              <div className="flex justify-center gap-3">
+                {preview.downloadUrl && (
+                  <a
+                    href={preview.downloadUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    download={resource.fileName || resource.title}
+                    className="px-4 py-2 rounded-xl bg-blue-900 dark:bg-blue-600 text-white text-sm font-semibold hover:bg-blue-800 transition"
+                  >
+                    Télécharger
+                  </a>
+                )}
+                {preview.openUrl && (
+                  <a
+                    href={preview.openUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="px-4 py-2 rounded-xl bg-slate-200 dark:bg-zinc-800 text-slate-800 dark:text-zinc-200 text-sm font-semibold hover:bg-slate-300 dark:hover:bg-zinc-700 transition"
+                  >
+                    Ouvrir le lien
+                  </a>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

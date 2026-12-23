@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   getFilieres as getLocalFilieres,
+  getSemestersForCycle,
   resourceCategoryLabels,
   getUploadedResources,
   getCurrentUser,
@@ -27,6 +28,27 @@ const cycleShortLabels = {
   licence: 'Licence',
   master: 'Master',
 };
+
+const cycleCards = [
+  {
+    id: 'deust',
+    title: 'DEUST',
+    subtitle: 'Tronc Commun • S1 à S4',
+    description: 'MIP, MIPC, BCG, GE-GM et sciences fondamentales.',
+  },
+  {
+    id: 'licence',
+    title: 'Licence (LST)',
+    subtitle: 'Spécialisation • S5 & S6',
+    description: 'Filières spécialisées et projets de fin d’études.',
+  },
+  {
+    id: 'master',
+    title: 'Master (MST)',
+    subtitle: 'Approfondissement • M1 & M2',
+    description: 'IA, Data Science, Systèmes Embarqués et IoT.',
+  },
+];
 
 export default function Home() {
   const { cycleId } = useParams();
@@ -125,6 +147,23 @@ export default function Home() {
     });
     return map;
   }, [allFilieres]);
+
+  // اختصار سريع لمواد الطالب المسجّل حسب شعبته ومستواه
+  const quickStudentShortcut = useMemo(() => {
+    if (!currentUser || !currentUser.specialization || currentUser.role === 'admin') return null;
+    const matched = filiereMap.get(currentUser.specialization);
+    if (!matched) return null;
+    const validSemesters = getSemestersForCycle(matched.cycleId);
+    const hasLevel = validSemesters.some((s) => s.id === currentUser.level);
+    return {
+      filiereName: matched.name,
+      cycleLabel: cycleShortLabels[matched.cycleId] || matched.cycleId.toUpperCase(),
+      level: hasLevel ? currentUser.level : null,
+      to: hasLevel
+        ? `/specializations/${matched.id}/semesters/${currentUser.level}?cycle=${matched.cycleId}`
+        : `/specializations/${matched.id}?cycle=${matched.cycleId}`,
+    };
+  }, [currentUser, filiereMap]);
 
   const enrichedSubjects = useMemo(() => {
     return allSubjects.map((sub) => {
@@ -252,18 +291,18 @@ export default function Home() {
   };
 
   return (
-    <div className="space-y-12">
+    <div className="space-y-10">
       {!isCyclePage && (
         <>
-          <section className="text-center max-w-3xl mx-auto space-y-4 py-6">
-            <h1 className="text-4xl sm:text-5xl font-bold tracking-tight text-slate-900 dark:text-white animate-fade-in">
+          <section className="text-center max-w-3xl mx-auto space-y-4 py-4 sm:py-6">
+            <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-slate-900 dark:text-white animate-fade-in">
               Toutes vos ressources académiques au <span className="text-blue-900 dark:text-blue-500">même endroit</span>.
             </h1>
-            <p className="text-lg text-slate-500 dark:text-zinc-400">
+            <p className="text-base sm:text-lg text-slate-500 dark:text-zinc-400">
               Accédez aux cours, TDs, examens archivés et tutoriels recommandés par vos pairs.
             </p>
 
-            <div className="relative max-w-xl mx-auto pt-4">
+            <div className="relative max-w-xl mx-auto pt-3">
               <input
                 type="text"
                 value={searchQuery}
@@ -271,13 +310,13 @@ export default function Home() {
                 placeholder="Rechercher un module, un cours, une spécialité..."
                 className="w-full pl-12 pr-10 py-3 bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-900 dark:focus:ring-blue-600 focus:border-transparent transition text-sm text-slate-900 dark:text-white"
               />
-              <div className="absolute left-4 top-7 text-slate-400">
+              <div className="absolute left-4 top-6 text-slate-400">
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
               </div>
               {searchQuery && (
                 <button
                   onClick={() => setSearchQuery('')}
-                  className="absolute right-4 top-7 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
+                  className="absolute right-4 top-6 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
                   aria-label="Effacer la recherche"
                 >
                   <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"/></svg>
@@ -288,7 +327,7 @@ export default function Home() {
 
           {/* نتائج البحث */}
           {query ? (
-            <div className="max-w-4xl mx-auto bg-white dark:bg-zinc-800/80 backdrop-blur border border-slate-200 dark:border-zinc-700 rounded-2xl p-6 shadow-lg space-y-6 text-left transition-all duration-300">
+            <div className="max-w-4xl mx-auto bg-white dark:bg-zinc-800/80 backdrop-blur border border-slate-200 dark:border-zinc-700 rounded-2xl p-5 sm:p-6 shadow-lg space-y-6 text-left transition-all duration-300">
               <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-700 pb-3">
                 <h3 className="font-semibold text-slate-800 dark:text-zinc-200">
                   Résultats de recherche pour "{searchQuery}"
@@ -404,18 +443,76 @@ export default function Home() {
               )}
             </div>
           ) : (
-            <section className="grid grid-cols-2 md:grid-cols-3 gap-4 max-w-4xl mx-auto text-center">
-              {[
-                { label: 'Spécialités', val: allFilieres.length },
-                { label: 'Ressources disponibles', val: allResources.length },
-                { label: 'Matières', val: allSubjects.length },
-              ].map((metric) => (
-                <div key={metric.label} className="p-4 bg-slate-100 dark:bg-zinc-800/50 rounded-xl">
-                  <div className="text-2xl font-bold text-blue-900 dark:text-blue-500">{metric.val}</div>
-                  <div className="text-xs text-slate-500 dark:text-zinc-400 mt-1">{metric.label}</div>
-                </div>
-              ))}
-            </section>
+            <div className="max-w-4xl mx-auto space-y-8">
+              {/* اختصار مباشر لمواد الطالب المسجّل */}
+              {quickStudentShortcut && (
+                <Link
+                  to={quickStudentShortcut.to}
+                  className="flex items-center justify-between gap-4 p-4 sm:p-5 rounded-2xl bg-blue-900 dark:bg-blue-600 text-white shadow-sm hover:bg-blue-800 dark:hover:bg-blue-500 transition group"
+                >
+                  <div className="min-w-0">
+                    <span className="text-[10px] uppercase tracking-wider font-bold text-blue-200 block">
+                      Accès rapide • {quickStudentShortcut.cycleLabel}
+                    </span>
+                    <p className="font-bold text-sm sm:text-base truncate mt-0.5">
+                      Mes modules — {quickStudentShortcut.filiereName}
+                      {quickStudentShortcut.level ? ` (${quickStudentShortcut.level})` : ''}
+                    </p>
+                  </div>
+                  <span className="text-lg font-bold group-hover:translate-x-1 transition-transform flex-shrink-0">
+                    &rarr;
+                  </span>
+                </Link>
+              )}
+
+              {/* بطاقات الوصول السريع للأطوار الثلاثة (مريحة جداً على الهاتف) */}
+              <section className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                {cycleCards.map((cycle) => {
+                  const count = allFilieres.filter((f) => f.cycleId === cycle.id).length;
+                  return (
+                    <Link
+                      key={cycle.id}
+                      to={`/cycles/${cycle.id}`}
+                      className="p-5 bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700/80 rounded-2xl hover:border-blue-900 dark:hover:border-blue-500 hover:shadow-md transition group flex flex-col justify-between"
+                    >
+                      <div>
+                        <div className="flex items-center justify-between gap-2">
+                          <h2 className="font-bold text-lg text-slate-900 dark:text-white group-hover:text-blue-900 dark:group-hover:text-blue-400 transition">
+                            {cycle.title}
+                          </h2>
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-900 dark:text-blue-300">
+                            {count} filières
+                          </span>
+                        </div>
+                        <p className="text-xs font-medium text-blue-900/80 dark:text-blue-400 mt-1">
+                          {cycle.subtitle}
+                        </p>
+                        <p className="text-xs text-slate-500 dark:text-zinc-400 mt-2 leading-relaxed">
+                          {cycle.description}
+                        </p>
+                      </div>
+                      <span className="text-xs font-semibold text-blue-900 dark:text-blue-400 mt-4 inline-flex items-center gap-1 group-hover:translate-x-0.5 transition-transform">
+                        Explorer &rarr;
+                      </span>
+                    </Link>
+                  );
+                })}
+              </section>
+
+              {/* إحصائيات مختصرة */}
+              <section className="grid grid-cols-3 gap-3 sm:gap-4 text-center">
+                {[
+                  { label: 'Spécialités', val: allFilieres.length },
+                  { label: 'Matières', val: allSubjects.length },
+                  { label: 'Ressources', val: allResources.length },
+                ].map((metric) => (
+                  <div key={metric.label} className="p-4 bg-slate-100 dark:bg-zinc-800/50 rounded-xl">
+                    <div className="text-xl sm:text-2xl font-bold text-blue-900 dark:text-blue-500">{metric.val}</div>
+                    <div className="text-[11px] sm:text-xs text-slate-500 dark:text-zinc-400 mt-1">{metric.label}</div>
+                  </div>
+                ))}
+              </section>
+            </div>
           )}
         </>
       )}

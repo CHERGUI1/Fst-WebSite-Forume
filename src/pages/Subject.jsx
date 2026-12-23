@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import ResourceCard from '../components/ResourceCard';
+import ResourcePreviewModal from '../components/ResourcePreviewModal';
 import {
   getSemesterById,
   getSemestersForCycle,
@@ -18,8 +19,10 @@ import {
   getSubjectApprovedResources,
   fetchSubjectComments,
   postSubjectComment,
+  deleteSubjectComment,
   getActiveProfile,
   getSemesterSubjects,
+  isStaffRole,
 } from '../lib/supabaseService';
 
 export default function Subject() {
@@ -48,10 +51,15 @@ function SubjectContent({ specId, semesterId, subjectId }) {
   ));
   const [loadingResources, setLoadingResources] = useState(isSupabaseConfigured);
 
+  // تبويب التصفية السريعة ونافذة المعاينة المدمجة
+  const [activeTab, setActiveTab] = useState('all'); // 'all' | 'courses' | 'td' | 'exams' | 'youtube'
+  const [previewResource, setPreviewResource] = useState(null);
+
   // حالات نموذج الرفع
   const [uploadTitle, setUploadTitle] = useState('');
   const [uploadCategory, setUploadCategory] = useState('courses');
-  const [uploadValue, setUploadValue] = useState(''); // رابط يوتيوب
+  const [uploadSourceType, setUploadSourceType] = useState('file'); // 'file' | 'link'
+  const [uploadValue, setUploadValue] = useState(''); // رابط YouTube أو رابط خارجي (Drive / Mega)
   const [uploadFile, setUploadFile] = useState(null);
   const [uploadSuccess, setUploadSuccess] = useState('');
   const [uploadError, setUploadError] = useState('');
@@ -133,6 +141,8 @@ function SubjectContent({ specId, semesterId, subjectId }) {
     ? 'Chargement des ressources...'
     : 'Aucune ressource disponible pour le moment.';
 
+  const isExternalDocMode = uploadCategory !== 'youtube' && uploadSourceType === 'link';
+
   const handleUploadSubmit = async (e) => {
     e.preventDefault();
     setUploadSuccess('');
@@ -142,17 +152,24 @@ function SubjectContent({ specId, semesterId, subjectId }) {
       setUploadError('Veuillez saisir un titre pour le document.');
       return;
     }
-    if (uploadCategory !== 'youtube' && !uploadFile) {
-      setUploadError('Veuillez sélectionner un fichier à téléverser.');
-      return;
-    }
     if (uploadCategory === 'youtube' && !uploadValue.trim()) {
       setUploadError('Veuillez saisir le lien de la vidéo YouTube.');
       return;
     }
-    if (uploadFile && uploadFile.size > 50 * 1024 * 1024) {
-      setUploadError('La taille du fichier dépasse la limite autorisée (50 Mo).');
-      return;
+    if (isExternalDocMode) {
+      if (!uploadValue.trim() || !/^https?:\/\//i.test(uploadValue.trim())) {
+        setUploadError('Veuillez saisir un lien valide commençant par https:// (Google Drive, Mega, etc.).');
+        return;
+      }
+    } else if (uploadCategory !== 'youtube') {
+      if (!uploadFile) {
+        setUploadError('Veuillez sélectionner un fichier à téléverser.');
+        return;
+      }
+      if (uploadFile.size > 50 * 1024 * 1024) {
+        setUploadError('La taille du fichier dépasse 50 Mo. Utilisez l’option « Lien externe » (Google Drive).');
+        return;
+      }
     }
 
     try {
@@ -165,22 +182,23 @@ function SubjectContent({ specId, semesterId, subjectId }) {
           specId,
           semesterId,
           subjectId,
-          file: uploadFile,
-          youtubeUrl: uploadValue.trim(),
+          file: isExternalDocMode ? null : uploadFile,
+          youtubeUrl: uploadCategory === 'youtube' ? uploadValue.trim() : null,
+          externalUrl: isExternalDocMode ? uploadValue.trim() : null,
           authorName: currentUser?.username || 'Étudiant',
         });
 
-        if (currentUser?.role === 'admin') {
+        if (isStaffRole(currentUser?.role)) {
           const fresh = await getSubjectApprovedResources(specId, semesterId, subjectId);
           setApprovedUploads(fresh);
-          setUploadSuccess('Document téléversé et publié directement dans ce module.');
+          setUploadSuccess('Ressource ajoutée et publiée directement dans ce module.');
         } else {
-          setUploadSuccess('Document téléversé avec succès ! Il apparaîtra après validation par un modérateur.');
+          setUploadSuccess('Ressource envoyée avec succès ! Elle apparaîtra après validation par un modérateur.');
         }
       } else {
-        let fileUrl = null;
-        let fileSize = '';
-        if (uploadCategory !== 'youtube' && uploadFile) {
+        let fileUrl = isExternalDocMode || uploadCategory === 'youtube' ? uploadValue.trim() : null;
+        let fileSize = isExternalDocMode ? 'Lien externe' : '';
+        if (uploadCategory !== 'youtube' && !isExternalDocMode && uploadFile) {
           fileUrl = await new Promise((resolve, reject) => {
             const reader = new FileReader();
             reader.onload = (ev) => resolve(ev.target.result);
@@ -200,7 +218,7 @@ function SubjectContent({ specId, semesterId, subjectId }) {
           currentUser?.username || 'Étudiant',
           uploadCategory === 'youtube' ? uploadValue.trim() : fileSize,
           fileUrl,
-          uploadFile?.name || null
+          isExternalDocMode ? null : (uploadFile?.name || null)
         );
 
         if (currentUser?.role !== 'student') {
@@ -242,13 +260,35 @@ function SubjectContent({ specId, semesterId, subjectId }) {
     }
   };
 
+  const handleDeleteComment = async (commentId) => {
+    if (!window.confirm('Supprimer ce commentaire ?')) return;
+    try {
+      if (isSupabaseConfigured) {
+        await deleteSubjectComment(commentId);
+      }
+      setComments((prev) => prev.filter((c) => c.id !== commentId));
+    } catch (err) {
+      alert(err.message || 'Erreur lors de la suppression du commentaire.');
+    }
+  };
+
   const combinedCourses = getCombinedResources('courses');
   const combinedTds = getCombinedResources('td');
   const combinedExams = getCombinedResources('exams');
   const combinedVideos = getCombinedResources('youtube');
 
+  const filterTabs = [
+    { id: 'all', label: 'Tout', count: approvedUploads.length },
+    { id: 'courses', label: 'Cours', count: combinedCourses.length },
+    { id: 'td', label: 'TD', count: combinedTds.length },
+    { id: 'exams', label: 'Examens', count: combinedExams.length },
+    { id: 'youtube', label: 'Vidéos', count: combinedVideos.length },
+  ];
+
+  const showSection = (id) => activeTab === 'all' || activeTab === id;
+
   return (
-    <div className="space-y-12">
+    <div className="space-y-10">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900 dark:text-white">{subject.name}</h1>
@@ -261,78 +301,139 @@ function SubjectContent({ specId, semesterId, subjectId }) {
         )}
       </div>
 
+      {/* تبويبات التصفية السريعة (ممتازة للهاتف) */}
+      <div className="flex items-center gap-2 overflow-x-auto pb-1">
+        {filterTabs.map((tab) => {
+          const isActive = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition whitespace-nowrap flex items-center gap-1.5 cursor-pointer ${
+                isActive
+                  ? 'bg-blue-900 dark:bg-blue-600 text-white shadow-xs'
+                  : 'bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-600 dark:text-zinc-300 hover:border-blue-900 dark:hover:border-blue-500'
+              }`}
+            >
+              <span>{tab.label}</span>
+              <span
+                className={`text-[10px] px-1.5 py-0.5 rounded-full ${
+                  isActive
+                    ? 'bg-white/20 text-white'
+                    : 'bg-slate-100 dark:bg-zinc-700 text-slate-500 dark:text-zinc-400'
+                }`}
+              >
+                {tab.count}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
       <div className="space-y-8">
-        <section className="space-y-4">
-          <h3 className="text-sm font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">Cours Magistraux</h3>
-          {combinedCourses.length === 0 ? (
-            <p className="text-sm text-slate-400 dark:text-zinc-500 italic">{emptyResourcesMessage}</p>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              {combinedCourses.map((resource) => (
-                <ResourceCard key={resource.id} {...resource} type="Cours" detailPath={detailPath('courses', resource.id)} />
-              ))}
-            </div>
-          )}
-        </section>
+        {showSection('courses') && (
+          <section className="space-y-4">
+            <h3 className="text-sm font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">Cours Magistraux</h3>
+            {combinedCourses.length === 0 ? (
+              <p className="text-sm text-slate-400 dark:text-zinc-500 italic">{emptyResourcesMessage}</p>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                {combinedCourses.map((resource) => (
+                  <ResourceCard
+                    key={resource.id}
+                    {...resource}
+                    type="Cours"
+                    detailPath={detailPath('courses', resource.id)}
+                    onPreview={setPreviewResource}
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+        )}
 
-        <section className="space-y-4">
-          <h3 className="text-sm font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">Travaux Dirigés (TD)</h3>
-          {combinedTds.length === 0 ? (
-            <p className="text-sm text-slate-400 dark:text-zinc-500 italic">{emptyResourcesMessage}</p>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              {combinedTds.map((resource) => (
-                <ResourceCard key={resource.id} {...resource} type="TD" detailPath={detailPath('td', resource.id)} />
-              ))}
-            </div>
-          )}
-        </section>
+        {showSection('td') && (
+          <section className="space-y-4">
+            <h3 className="text-sm font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">Travaux Dirigés (TD)</h3>
+            {combinedTds.length === 0 ? (
+              <p className="text-sm text-slate-400 dark:text-zinc-500 italic">{emptyResourcesMessage}</p>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                {combinedTds.map((resource) => (
+                  <ResourceCard
+                    key={resource.id}
+                    {...resource}
+                    type="TD"
+                    detailPath={detailPath('td', resource.id)}
+                    onPreview={setPreviewResource}
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+        )}
 
-        <section className="space-y-4">
-          <h3 className="text-sm font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">Archives Examens & Contrôles</h3>
-          {combinedExams.length === 0 ? (
-            <p className="text-sm text-slate-400 dark:text-zinc-500 italic">{emptyResourcesMessage}</p>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              {combinedExams.map((resource) => (
-                <ResourceCard key={resource.id} {...resource} type="Examen" detailPath={detailPath('exams', resource.id)} />
-              ))}
-            </div>
-          )}
-        </section>
+        {showSection('exams') && (
+          <section className="space-y-4">
+            <h3 className="text-sm font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">Archives Examens & Contrôles</h3>
+            {combinedExams.length === 0 ? (
+              <p className="text-sm text-slate-400 dark:text-zinc-500 italic">{emptyResourcesMessage}</p>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                {combinedExams.map((resource) => (
+                  <ResourceCard
+                    key={resource.id}
+                    {...resource}
+                    type="Examen"
+                    detailPath={detailPath('exams', resource.id)}
+                    onPreview={setPreviewResource}
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+        )}
 
-        <section className="space-y-4">
-          <h3 className="text-sm font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">Vidéos & Playlists Recommandées</h3>
-          {combinedVideos.length === 0 ? (
-            <p className="text-sm text-slate-400 dark:text-zinc-500 italic">{emptyResourcesMessage}</p>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {combinedVideos.map((video) => (
-                <a key={video.id} href={video.fileUrl || video.size} target="_blank" rel="noreferrer" className="p-4 bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl flex space-x-4 hover:shadow-sm cursor-pointer transition group">
-                  <div className="w-32 h-20 bg-slate-100 dark:bg-zinc-700 rounded-lg flex-shrink-0 flex items-center justify-center relative overflow-hidden">
-                    <div className="w-8 h-8 rounded-full bg-red-600 flex items-center justify-center text-white shadow-sm z-10">
-                      <svg className="w-4 h-4 ml-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+        {showSection('youtube') && (
+          <section className="space-y-4">
+            <h3 className="text-sm font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">Vidéos & Playlists Recommandées</h3>
+            {combinedVideos.length === 0 ? (
+              <p className="text-sm text-slate-400 dark:text-zinc-500 italic">{emptyResourcesMessage}</p>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {combinedVideos.map((video) => (
+                  <button
+                    key={video.id}
+                    type="button"
+                    onClick={() => setPreviewResource({ ...video, category: 'youtube' })}
+                    className="p-4 bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 hover:border-blue-900/50 dark:hover:border-blue-500/60 rounded-xl flex space-x-4 hover:shadow-md cursor-pointer transition group text-left"
+                  >
+                    <div className="w-32 h-20 bg-slate-100 dark:bg-zinc-700 rounded-lg flex-shrink-0 flex items-center justify-center relative overflow-hidden">
+                      <div className="w-8 h-8 rounded-full bg-red-600 flex items-center justify-center text-white shadow-sm z-10">
+                        <svg className="w-4 h-4 ml-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                      </div>
+                      {video.duration && (
+                        <span className="absolute bottom-1 right-1 bg-black/70 text-[9px] text-white px-1 rounded font-medium">{video.duration}</span>
+                      )}
                     </div>
-                    {video.duration && (
-                      <span className="absolute bottom-1 right-1 bg-black/70 text-[9px] text-white px-1 rounded font-medium">{video.duration}</span>
-                    )}
-                  </div>
-                  <div className="flex flex-col justify-between py-0.5 min-w-0 flex-1">
-                    <div>
-                      <h4 className="font-semibold text-sm text-slate-800 dark:text-zinc-100 line-clamp-2 group-hover:text-blue-900 dark:group-hover:text-blue-400 transition">
-                        {video.title}
-                      </h4>
-                      <p className="text-xs text-slate-400 dark:text-zinc-500 mt-1">{video.channel || video.author || 'UniShare'}</p>
+                    <div className="flex flex-col justify-between py-0.5 min-w-0 flex-1">
+                      <div>
+                        <h4 className="font-semibold text-sm text-slate-800 dark:text-zinc-100 line-clamp-2 group-hover:text-blue-900 dark:group-hover:text-blue-400 transition">
+                          {video.title}
+                        </h4>
+                        <p className="text-xs text-slate-400 dark:text-zinc-500 mt-1">{video.channel || video.author || 'UniShare'}</p>
+                      </div>
+                      {video.views && (
+                        <span className="text-[10px] text-slate-400 dark:text-zinc-500">{video.views}</span>
+                      )}
                     </div>
-                    {video.views && (
-                      <span className="text-[10px] text-slate-400 dark:text-zinc-500">{video.views}</span>
-                    )}
-                  </div>
-                </a>
-              ))}
-            </div>
-          )}
-        </section>
+                  </button>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
       </div>
 
       <hr className="border-slate-200 dark:border-zinc-800" />
@@ -343,7 +444,7 @@ function SubjectContent({ specId, semesterId, subjectId }) {
           <div className="flex items-center justify-between">
             <h3 className="font-bold text-lg text-slate-900 dark:text-white">Partager un document</h3>
             <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300 font-semibold">
-              Max 50 Mo
+              Max 50 Mo ou Lien
             </span>
           </div>
           <p className="text-xs text-slate-400 dark:text-zinc-500">
@@ -396,6 +497,39 @@ function SubjectContent({ specId, semesterId, subjectId }) {
                 </div>
               </div>
 
+              {uploadCategory !== 'youtube' && (
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUploadSourceType('file');
+                      setUploadValue('');
+                    }}
+                    className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                      uploadSourceType === 'file'
+                        ? 'bg-blue-900 dark:bg-blue-600 text-white'
+                        : 'bg-slate-100 dark:bg-zinc-900 text-slate-600 dark:text-zinc-400 hover:bg-slate-200 dark:hover:bg-zinc-700'
+                    }`}
+                  >
+                    Fichier (≤ 50 Mo)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUploadSourceType('link');
+                      setUploadFile(null);
+                    }}
+                    className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                      uploadSourceType === 'link'
+                        ? 'bg-blue-900 dark:bg-blue-600 text-white'
+                        : 'bg-slate-100 dark:bg-zinc-900 text-slate-600 dark:text-zinc-400 hover:bg-slate-200 dark:hover:bg-zinc-700'
+                    }`}
+                  >
+                    Lien externe (Drive / Mega)
+                  </button>
+                </div>
+              )}
+
               {uploadCategory === 'youtube' ? (
                 <div>
                   <label htmlFor="upload-value" className="block text-[10px] font-bold text-slate-400 dark:text-zinc-500 uppercase mb-1">
@@ -407,6 +541,20 @@ function SubjectContent({ specId, semesterId, subjectId }) {
                     value={uploadValue}
                     onChange={(e) => setUploadValue(e.target.value)}
                     placeholder="https://www.youtube.com/watch?v=..."
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-blue-900"
+                  />
+                </div>
+              ) : isExternalDocMode ? (
+                <div>
+                  <label htmlFor="upload-external-url" className="block text-[10px] font-bold text-slate-400 dark:text-zinc-500 uppercase mb-1">
+                    Lien du document (Google Drive, OneDrive, Mega...)
+                  </label>
+                  <input
+                    id="upload-external-url"
+                    type="url"
+                    value={uploadValue}
+                    onChange={(e) => setUploadValue(e.target.value)}
+                    placeholder="https://drive.google.com/file/d/..."
                     className="w-full px-3 py-2 bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-blue-900"
                   />
                 </div>
@@ -448,9 +596,9 @@ function SubjectContent({ specId, semesterId, subjectId }) {
                       <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
                       <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/>
                     </svg>
-                    Téléversement en cours...
+                    Envoi en cours...
                   </>
-                ) : 'Téléverser le document'}
+                ) : isExternalDocMode || uploadCategory === 'youtube' ? 'Partager le lien' : 'Téléverser le document'}
               </button>
             </form>
           ) : (
@@ -481,22 +629,39 @@ function SubjectContent({ specId, semesterId, subjectId }) {
                 Aucun message pour le moment. Soyez le premier à lancer le débat !
               </p>
             ) : (
-              comments.map((comment) => (
-                <div key={comment.id} className="p-3 bg-slate-50 dark:bg-zinc-900/40 rounded-xl border border-slate-100 dark:border-zinc-800/80 text-left space-y-1">
-                  <div className="flex items-center justify-between text-[10px]">
-                    <span className="font-bold text-blue-900 dark:text-blue-400 flex items-center gap-1">
-                      <span className="w-4 h-4 rounded-full bg-blue-100 dark:bg-blue-950 flex items-center justify-center text-[8px] font-bold text-blue-900 dark:text-blue-300">
-                        {(comment.username || 'U').substring(0, 2).toUpperCase()}
+              comments.map((comment) => {
+                const canDelete = isStaffRole(currentUser?.role) || (currentUser?.id && comment.userId === currentUser.id);
+                return (
+                  <div key={comment.id} className="p-3 bg-slate-50 dark:bg-zinc-900/40 rounded-xl border border-slate-100 dark:border-zinc-800/80 text-left space-y-1">
+                    <div className="flex items-center justify-between text-[10px]">
+                      <span className="font-bold text-blue-900 dark:text-blue-400 flex items-center gap-1">
+                        <span className="w-4 h-4 rounded-full bg-blue-100 dark:bg-blue-950 flex items-center justify-center text-[8px] font-bold text-blue-900 dark:text-blue-300">
+                          {(comment.username || 'U').substring(0, 2).toUpperCase()}
+                        </span>
+                        {comment.username}
                       </span>
-                      {comment.username}
-                    </span>
-                    <span className="text-slate-400 dark:text-zinc-500">{comment.date}</span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-slate-400 dark:text-zinc-500">{comment.date}</span>
+                        {canDelete && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteComment(comment.id)}
+                            title="Supprimer ce commentaire"
+                            className="text-slate-400 hover:text-red-600 dark:hover:text-red-400 transition cursor-pointer"
+                          >
+                            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                            </svg>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    <p className="text-xs text-slate-700 dark:text-zinc-300 whitespace-pre-wrap">
+                      {comment.text}
+                    </p>
                   </div>
-                  <p className="text-xs text-slate-700 dark:text-zinc-300 whitespace-pre-wrap">
-                    {comment.text}
-                  </p>
-                </div>
-              ))
+                );
+              })
             )}
           </div>
 
@@ -523,6 +688,8 @@ function SubjectContent({ specId, semesterId, subjectId }) {
           )}
         </div>
       </section>
+
+      <ResourcePreviewModal resource={previewResource} onClose={() => setPreviewResource(null)} />
     </div>
   );
 }

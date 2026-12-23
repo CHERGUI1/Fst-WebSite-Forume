@@ -7,6 +7,7 @@ import {
   approveResource,
   rejectResource,
   getSpecializationById,
+  getFilieres as getLocalFilieres,
   resourceCategoryLabels,
 } from '../data/mockData';
 import {
@@ -17,24 +18,33 @@ import {
   getPendingUploads,
   approveUpload,
   rejectUpload,
+  updateMyAcademicProfile,
+  isStaffRole,
 } from '../lib/supabaseService';
 import { isSupabaseConfigured } from '../lib/supabase';
+
+const semesters = ['S1', 'S2', 'S3', 'S4', 'S5', 'S6'];
 
 export default function Profile() {
   const navigate = useNavigate();
 
-  // State hooks
   const [currentUser, setCurrentUser] = useState(() => getCurrentUser());
   const [pendingUploads, setPendingUploads] = useState([]);
   const [userContributions, setUserContributions] = useState([]);
+  const [allFilieres, setAllFilieres] = useState(() => getLocalFilieres());
   const [filiereName, setFiliereName] = useState('');
   const [loading, setLoading] = useState(true);
 
-  // Navigation to admin pages
+  // تحديث الشعبة والمستوى للطالب من الملف الشخصي
+  const [editingAcademic, setEditingAcademic] = useState(false);
+  const [selectedSpec, setSelectedSpec] = useState('');
+  const [selectedLevel, setSelectedLevel] = useState('S1');
+  const [savingAcademic, setSavingAcademic] = useState(false);
+  const [academicMessage, setAcademicMessage] = useState('');
+
   const goToAdminUsers = () => navigate('/admin/users');
   const goToAdminUploads = () => navigate('/admin/uploads');
 
-  // تحميل البيانات من Supabase أو localStorage
   useEffect(() => {
     const init = async () => {
       setLoading(true);
@@ -46,23 +56,29 @@ export default function Profile() {
       }
 
       setCurrentUser(user);
+      setSelectedSpec(user.specialization || 'mip');
+      setSelectedLevel(user.level || 'S1');
 
       try {
-        if (isSupabaseConfigured) {
-          const allFilieres = await getFilieres();
-          const matched = allFilieres.find((f) => f.id === user.specialization);
-          if (matched) setFiliereName(matched.name);
+        const filieres = await getFilieres();
+        setAllFilieres(filieres);
+        const matched = filieres.find((f) => f.id === user.specialization);
+        if (matched) setFiliereName(matched.name);
 
-          if (user.role === 'admin') {
-            const pending = await getPendingUploads();
+        if (isSupabaseConfigured) {
+          if (isStaffRole(user.role)) {
+            const [pending, contributions] = await Promise.all([
+              getPendingUploads(),
+              getUserContributions(user.id),
+            ]);
             setPendingUploads(pending);
+            setUserContributions(contributions);
           } else {
             const contributions = await getUserContributions(user.id);
             setUserContributions(contributions);
           }
         } else {
-          // fallback localStorage
-          if (user.role === 'admin') {
+          if (isStaffRole(user.role)) {
             setPendingUploads(getUploadedResources().filter((r) => r.status === 'pending'));
           } else {
             setUserContributions(getUploadedResources().filter((r) => r.author === user.username));
@@ -77,7 +93,6 @@ export default function Profile() {
     init();
   }, [navigate]);
 
-  // Refresh pending uploads after actions
   const refreshPending = async () => {
     try {
       if (isSupabaseConfigured) {
@@ -106,7 +121,7 @@ export default function Profile() {
   };
 
   const handleReject = async (id) => {
-    const reason = window.prompt('سبب الرفض (اختياري)') || '';
+    const reason = window.prompt('Motif du refus (optionnel) :') || '';
     try {
       if (isSupabaseConfigured) {
         await rejectUpload(id, reason);
@@ -117,6 +132,26 @@ export default function Profile() {
     } catch (err) {
       console.error('Error rejecting:', err);
       alert(`Erreur: ${err.message}`);
+    }
+  };
+
+  const handleSaveAcademic = async (e) => {
+    e.preventDefault();
+    setSavingAcademic(true);
+    setAcademicMessage('');
+    try {
+      const updated = await updateMyAcademicProfile(selectedSpec, selectedLevel);
+      if (updated) {
+        setCurrentUser(updated);
+        const matched = allFilieres.find((f) => f.id === updated.specialization);
+        setFiliereName(matched?.name || updated.specialization);
+      }
+      setEditingAcademic(false);
+      setAcademicMessage('Votre filière et votre semestre ont été mis à jour.');
+    } catch (err) {
+      alert(`Erreur lors de la mise à jour : ${err.message}`);
+    } finally {
+      setSavingAcademic(false);
     }
   };
 
@@ -133,38 +168,112 @@ export default function Profile() {
   if (!currentUser) return null;
 
   const specDetail = getSpecializationById(currentUser.specialization);
+  const isAdmin = currentUser.role === 'admin';
+  const isStaff = isStaffRole(currentUser.role);
 
   return (
     <div className="max-w-4xl mx-auto space-y-10 py-6">
       {/* كارت معلومات الملف الشخصي */}
-      <section className="bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700/80 rounded-2xl p-6 sm:p-8 shadow-sm flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6">
-        <div className="flex items-center space-x-4">
-          <div className="w-16 h-16 rounded-full bg-blue-100 dark:bg-blue-950 flex items-center justify-center text-blue-900 dark:text-blue-400 font-extrabold text-2xl">
-            {currentUser.username.substring(0, 2).toUpperCase()}
+      <section className="bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700/80 rounded-2xl p-6 sm:p-8 shadow-sm space-y-5">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6">
+          <div className="flex items-center space-x-4">
+            <div className="w-16 h-16 rounded-full bg-blue-100 dark:bg-blue-950 flex items-center justify-center text-blue-900 dark:text-blue-400 font-extrabold text-2xl">
+              {currentUser.username.substring(0, 2).toUpperCase()}
+            </div>
+            <div>
+              <h2 className="text-xl font-bold text-slate-900 dark:text-white flex flex-wrap items-center gap-2">
+                {currentUser.username}
+                {isAdmin && (
+                  <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded-full bg-red-50 dark:bg-red-950 text-red-700 dark:text-red-400 border border-red-200 dark:border-red-900">
+                    Administrateur
+                  </span>
+                )}
+                {currentUser.role === 'moderator' && (
+                  <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950 text-blue-700 dark:text-blue-400 border border-blue-200 dark:border-blue-900">
+                    Modérateur
+                  </span>
+                )}
+              </h2>
+              <p className="text-sm text-slate-500 dark:text-zinc-400 mt-1">
+                {isAdmin
+                  ? 'Administration complète de la plateforme'
+                  : `Filière: ${filiereName || specDetail?.name || 'Générale'} • Semestre: ${currentUser.level}`}
+              </p>
+            </div>
           </div>
-          <div>
-            <h2 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              {currentUser.username}
-              {currentUser.role === 'admin' && (
-                <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded-full bg-red-50 dark:bg-red-950 text-red-700 dark:text-red-400 border border-red-200 dark:border-red-900">
-                  Modérateur
-                </span>
-              )}
-            </h2>
-            <p className="text-sm text-slate-500 dark:text-zinc-400 mt-1">
-              {currentUser.role === 'admin'
-                ? 'Administration de la plateforme'
-                : `Filière: ${filiereName || specDetail?.name || 'Générale'} • Semestre: ${currentUser.level}`}
-            </p>
+
+          <div className="flex flex-wrap gap-2">
+            {!isAdmin && (
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingAcademic(!editingAcademic);
+                  setAcademicMessage('');
+                }}
+                className="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-zinc-700 text-slate-700 dark:text-zinc-200 font-semibold hover:bg-slate-200 dark:hover:bg-zinc-600 transition text-sm cursor-pointer"
+              >
+                {editingAcademic ? 'Fermer' : 'Changer de filière / semestre'}
+              </button>
+            )}
+            <button
+              onClick={handleLogout}
+              className="px-4 py-2.5 rounded-xl bg-red-50 dark:bg-red-950/20 text-red-600 dark:text-red-400 font-semibold hover:bg-red-100 dark:hover:bg-red-950/40 transition text-sm cursor-pointer border border-red-100 dark:border-red-900/50"
+            >
+              Se déconnecter
+            </button>
           </div>
         </div>
 
-        <button
-          onClick={handleLogout}
-          className="px-4 py-2.5 rounded-xl bg-red-50 dark:bg-red-950/20 text-red-600 dark:text-red-400 font-semibold hover:bg-red-100 dark:hover:bg-red-950/40 transition text-sm cursor-pointer border border-red-100 dark:border-red-900/50"
-        >
-          Se déconnecter
-        </button>
+        {academicMessage && (
+          <p className="text-xs text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 rounded-xl px-3 py-2">
+            {academicMessage}
+          </p>
+        )}
+
+        {/* نموذج تحديث الشعبة والسداسي للطالب */}
+        {editingAcademic && !isAdmin && (
+          <form onSubmit={handleSaveAcademic} className="pt-4 border-t border-slate-100 dark:border-zinc-700/60 grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+            <div>
+              <label className="block text-xs font-semibold text-slate-500 dark:text-zinc-400 uppercase mb-1">
+                Nouvelle filière
+              </label>
+              <select
+                value={selectedSpec}
+                onChange={(e) => setSelectedSpec(e.target.value)}
+                className="w-full px-3 py-2 bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 rounded-xl text-sm text-slate-900 dark:text-white"
+              >
+                {allFilieres.map((f) => (
+                  <option key={`${f.cycleId}-${f.id}`} value={f.id}>
+                    {f.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-500 dark:text-zinc-400 uppercase mb-1">
+                Semestre actuel
+              </label>
+              <select
+                value={selectedLevel}
+                onChange={(e) => setSelectedLevel(e.target.value)}
+                className="w-full px-3 py-2 bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 rounded-xl text-sm text-slate-900 dark:text-white"
+              >
+                {semesters.map((sem) => (
+                  <option key={sem} value={sem}>{sem}</option>
+                ))}
+              </select>
+            </div>
+
+            <button
+              type="submit"
+              disabled={savingAcademic}
+              className="px-4 py-2 rounded-xl bg-blue-900 dark:bg-blue-600 hover:bg-blue-800 dark:hover:bg-blue-500 text-white font-semibold text-sm transition cursor-pointer disabled:opacity-60"
+            >
+              {savingAcademic ? 'Enregistrement...' : 'Enregistrer'}
+            </button>
+          </form>
+        )}
       </section>
 
       {loading && (
@@ -173,38 +282,49 @@ export default function Profile() {
         </div>
       )}
 
-      {/* لوحة تحكم المشرف (Admin Moderation Panel) */}
-      {!loading && currentUser.role === 'admin' && (
+      {/* لوحة تحكم الإدارة / الإشراف (Admin & Moderator Panel) */}
+      {!loading && isStaff && (
         <section className="space-y-6">
           <div className="border-b border-slate-200 dark:border-zinc-800 pb-2">
-            <h2 className="text-2xl font-bold text-slate-900 dark:text-white">Administration de la Plateforme</h2>
+            <h2 className="text-2xl font-bold text-slate-900 dark:text-white">
+              {isAdmin ? 'Administration de la Plateforme' : 'Espace Modération'}
+            </h2>
             <p className="text-sm text-slate-500 dark:text-zinc-400 mt-1">
-              Gérez les comptes d'utilisateurs et modérez les fichiers soumis.
+              {isAdmin
+                ? "Gérez les filières, les comptes d'utilisateurs et modérez les fichiers soumis."
+                : 'Validez les documents proposés par les étudiants.'}
             </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-            <button
-              onClick={() => navigate('/admin/filieres')}
-              className="flex items-center justify-between p-5 bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700/80 rounded-2xl shadow-sm hover:shadow-md hover:border-blue-500 dark:hover:border-blue-500 transition text-left cursor-pointer group"
-            >
-              <div><h3 className="font-bold text-slate-800 dark:text-zinc-100 group-hover:text-blue-600 text-lg">Gestion des filières</h3><p className="text-sm text-slate-500 mt-1">Ajouter, modifier ou supprimer les filières</p></div>
-              <span className="font-bold text-xl text-slate-400">&rarr;</span>
-            </button>
-            <button
-              onClick={goToAdminUsers}
-              className="flex items-center justify-between p-5 bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700/80 rounded-2xl shadow-sm hover:shadow-md hover:border-blue-500 dark:hover:border-blue-500 transition text-left cursor-pointer group"
-            >
-              <div>
-                <h3 className="font-bold text-slate-800 dark:text-zinc-100 group-hover:text-blue-600 dark:group-hover:text-blue-400 text-lg">
-                  Gestion des comptes
-                </h3>
-                <p className="text-sm text-slate-500 dark:text-zinc-400 mt-1">
-                  Modifier les rôles et permissions des utilisateurs
-                </p>
-              </div>
-              <span className="text-slate-400 dark:text-zinc-500 group-hover:text-blue-500 dark:group-hover:text-blue-400 transition font-bold text-xl">&rarr;</span>
-            </button>
+            {isAdmin && (
+              <>
+                <button
+                  onClick={() => navigate('/admin/filieres')}
+                  className="flex items-center justify-between p-5 bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700/80 rounded-2xl shadow-sm hover:shadow-md hover:border-blue-500 dark:hover:border-blue-500 transition text-left cursor-pointer group"
+                >
+                  <div>
+                    <h3 className="font-bold text-slate-800 dark:text-zinc-100 group-hover:text-blue-600 text-lg">Gestion des filières</h3>
+                    <p className="text-sm text-slate-500 mt-1">Ajouter, modifier ou supprimer les filières</p>
+                  </div>
+                  <span className="font-bold text-xl text-slate-400">&rarr;</span>
+                </button>
+                <button
+                  onClick={goToAdminUsers}
+                  className="flex items-center justify-between p-5 bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700/80 rounded-2xl shadow-sm hover:shadow-md hover:border-blue-500 dark:hover:border-blue-500 transition text-left cursor-pointer group"
+                >
+                  <div>
+                    <h3 className="font-bold text-slate-800 dark:text-zinc-100 group-hover:text-blue-600 dark:group-hover:text-blue-400 text-lg">
+                      Gestion des comptes
+                    </h3>
+                    <p className="text-sm text-slate-500 dark:text-zinc-400 mt-1">
+                      Modifier les rôles et permissions des utilisateurs
+                    </p>
+                  </div>
+                  <span className="text-slate-400 dark:text-zinc-500 group-hover:text-blue-500 dark:group-hover:text-blue-400 transition font-bold text-xl">&rarr;</span>
+                </button>
+              </>
+            )}
 
             <button
               onClick={goToAdminUploads}
@@ -215,7 +335,7 @@ export default function Profile() {
                   Gestion des téléversements
                 </h3>
                 <p className="text-sm text-slate-500 dark:text-zinc-400 mt-1">
-                  Voir tous les fichiers, les approuver, les rejeter ou les télécharger
+                  Prévisualiser, modifier, approuver ou rejeter les ressources
                 </p>
               </div>
               <span className="text-slate-400 dark:text-zinc-500 group-hover:text-blue-500 dark:group-hover:text-blue-400 transition font-bold text-xl">&rarr;</span>
@@ -223,7 +343,9 @@ export default function Profile() {
           </div>
 
           <div className="border-b border-slate-200 dark:border-zinc-800 pt-6 pb-2">
-            <h3 className="text-lg font-bold text-slate-900 dark:text-white">Modération rapide des ressources</h3>
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+              Modération rapide ({pendingUploads.length})
+            </h3>
           </div>
 
           {pendingUploads.length === 0 ? (
@@ -275,8 +397,8 @@ export default function Profile() {
         </section>
       )}
 
-      {/* لوحة تحكم الطالب (Student Contributions) */}
-      {!loading && currentUser.role !== 'admin' && (
+      {/* مساهمات المستخدم (للطالب وللمشرف المساعد) */}
+      {!loading && !isAdmin && (
         <section className="space-y-6">
           <div className="border-b border-slate-200 dark:border-zinc-800 pb-2">
             <h2 className="text-xl font-bold text-slate-900 dark:text-white">Mes Contributions</h2>
@@ -294,7 +416,7 @@ export default function Profile() {
               {userContributions.map((res) => (
                 <div
                   key={res.id}
-                  className="p-4 bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700/80 rounded-xl flex justify-between items-center"
+                  className="p-4 bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700/80 rounded-xl flex justify-between items-center gap-3"
                 >
                   <div className="min-w-0 pr-4">
                     <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 dark:bg-zinc-700 text-slate-600 dark:text-zinc-300 uppercase mr-2">
@@ -314,7 +436,7 @@ export default function Profile() {
                   </div>
 
                   <span
-                    className={`text-[10px] font-bold px-2.5 py-1 rounded-full border ${
+                    className={`text-[10px] font-bold px-2.5 py-1 rounded-full border flex-shrink-0 ${
                       res.status === 'approved'
                         ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/20 dark:text-emerald-400 dark:border-emerald-900'
                         : res.status === 'rejected'
