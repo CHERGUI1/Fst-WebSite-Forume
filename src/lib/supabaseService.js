@@ -425,6 +425,8 @@ function formatResourceRow(res, signedUrl = null, youtubeSizeMode = 'url') {
     date: res.created_at ? res.created_at.split('T')[0] : '',
     status: res.status,
     rejectionReason: res.rejection_reason,
+    likesCount: res.likes_count || 0,
+    viewsCount: res.views_count || 0,
   };
 }
 
@@ -788,8 +790,115 @@ export async function getUserContributions(userId) {
     author: res.author_name,
     status: res.status,
     rejectionReason: res.rejection_reason,
+    likesCount: res.likes_count || 0,
+    viewsCount: res.views_count || 0,
     date: res.created_at ? res.created_at.split('T')[0] : '',
   }));
+}
+
+// 4b. LIKES ("Utile"), BOOKMARKS ("Mes favoris") & VIEWS
+export async function getUserLikedResourceIds() {
+  if (!isSupabaseConfigured) return new Set();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return new Set();
+
+  const { data, error } = await supabase
+    .from('resource_likes')
+    .select('resource_id')
+    .eq('user_id', user.id);
+
+  if (error) return new Set();
+  return new Set((data || []).map((row) => row.resource_id));
+}
+
+export async function toggleResourceLike(resourceId, currentlyLiked) {
+  if (!isSupabaseConfigured) throw new Error('Connectez-vous pour aimer une ressource.');
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error('Veuillez vous connecter pour marquer une ressource comme utile.');
+
+  if (currentlyLiked) {
+    const { error } = await supabase
+      .from('resource_likes')
+      .delete()
+      .eq('resource_id', resourceId)
+      .eq('user_id', user.id);
+    if (error) throw error;
+    return false;
+  }
+
+  const { error } = await supabase
+    .from('resource_likes')
+    .insert({ resource_id: resourceId, user_id: user.id });
+  if (error) throw error;
+  return true;
+}
+
+export async function getUserBookmarkedResourceIds() {
+  if (!isSupabaseConfigured) return new Set();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return new Set();
+
+  const { data, error } = await supabase
+    .from('resource_bookmarks')
+    .select('resource_id')
+    .eq('user_id', user.id);
+
+  if (error) return new Set();
+  return new Set((data || []).map((row) => row.resource_id));
+}
+
+export async function toggleResourceBookmark(resourceId, currentlyBookmarked) {
+  if (!isSupabaseConfigured) throw new Error('Connectez-vous pour enregistrer un favori.');
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error('Veuillez vous connecter pour enregistrer cette ressource dans vos favoris.');
+
+  if (currentlyBookmarked) {
+    const { error } = await supabase
+      .from('resource_bookmarks')
+      .delete()
+      .eq('resource_id', resourceId)
+      .eq('user_id', user.id);
+    if (error) throw error;
+    return false;
+  }
+
+  const { error } = await supabase
+    .from('resource_bookmarks')
+    .insert({ resource_id: resourceId, user_id: user.id });
+  if (error) throw error;
+  return true;
+}
+
+export async function getUserBookmarks() {
+  if (!isSupabaseConfigured) return [];
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return [];
+
+  const { data: rows, error } = await supabase
+    .from('resource_bookmarks')
+    .select('created_at, resources(*)')
+    .eq('user_id', user.id)
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    console.error('Error fetching bookmarks:', error);
+    return [];
+  }
+
+  const validResources = (rows || [])
+    .map((row) => row.resources)
+    .filter((res) => res && res.status === 'approved');
+
+  return attachBatchSignedUrls(validResources, 'url');
+}
+
+export async function recordResourceView(resourceId) {
+  if (!isSupabaseConfigured || !resourceId) return;
+  try {
+    await supabase.rpc('increment_resource_views', { target_resource_id: resourceId });
+  } catch {
+    // Non-critical telemetry; ignore network errors silently
+  }
 }
 
 export async function getPendingUploads() {

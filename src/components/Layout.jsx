@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
+import BrandLogo from './BrandLogo';
 import { getCurrentUser } from '../data/mockData';
 import { getActiveProfile, getPendingUploadsCount, isStaffRole, PENDING_CHANGED_EVENT } from '../lib/supabaseService';
 
@@ -76,9 +77,8 @@ export default function Layout({ children }) {
         <header className="sticky top-0 z-40 w-full border-b border-slate-200 dark:border-zinc-800 bg-white/90 dark:bg-zinc-900/90 backdrop-blur">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 min-h-16 flex flex-col gap-3 py-3 md:h-16 md:flex-row md:items-center md:justify-between md:py-0">
             <div className="flex items-center justify-between gap-4">
-              <Link to="/" className="flex items-center space-x-3">
-                <img src="/favicon.svg" alt="UniShare logo" className="w-8 h-8 rounded-lg bg-blue-900 dark:bg-blue-600" />
-                <span className="font-semibold text-lg tracking-tight text-blue-900 dark:text-white">UniShare</span>
+              <Link to="/" className="inline-flex items-center">
+                <BrandLogo size="md" />
               </Link>
 
               <button
@@ -179,9 +179,8 @@ export default function Layout({ children }) {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-8">
               {/* Brand */}
               <div className="space-y-2.5">
-                <Link to="/" className="inline-flex items-center space-x-2.5">
-                  <img src="/favicon.svg" alt="UniShare logo" className="w-7 h-7 rounded-lg bg-blue-900 dark:bg-blue-600" />
-                  <span className="font-bold text-base tracking-tight text-blue-900 dark:text-white">UniShare</span>
+                <Link to="/" className="inline-flex items-center">
+                  <BrandLogo size="sm" />
                 </Link>
                 <p className="text-xs text-slate-500 dark:text-zinc-400 leading-relaxed max-w-xs">
                   Bibliothèque académique collaborative pour les étudiants — cours, TD, examens corrigés et vidéos classés par cycle et filière.

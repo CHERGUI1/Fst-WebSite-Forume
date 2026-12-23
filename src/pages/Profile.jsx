@@ -1,5 +1,6 @@
-import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState, useEffect, useMemo } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import ResourcePreviewModal from '../components/ResourcePreviewModal';
 import {
   getCurrentUser,
   logoutUser,
@@ -7,14 +8,18 @@ import {
   approveResource,
   rejectResource,
   getSpecializationById,
+  getSemestersForCycle,
   getFilieres as getLocalFilieres,
   resourceCategoryLabels,
 } from '../data/mockData';
 import {
   getActiveProfile,
   getFilieres,
+  getSemesterSubjects,
   signOutUser,
   getUserContributions,
+  getUserBookmarks,
+  toggleResourceBookmark,
   getPendingUploads,
   approveUpload,
   rejectUpload,
@@ -25,15 +30,32 @@ import { isSupabaseConfigured } from '../lib/supabase';
 
 const semesters = ['S1', 'S2', 'S3', 'S4', 'S5', 'S6'];
 
+function getContributorBadge(approvedCount, totalLikes) {
+  if (approvedCount >= 15 || totalLikes >= 25) {
+    return { label: 'Top Contributeur', cls: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/30 dark:text-amber-400 dark:border-amber-800' };
+  }
+  if (approvedCount >= 5 || totalLikes >= 10) {
+    return { label: 'Contributeur Actif', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/30 dark:text-emerald-400 dark:border-emerald-800' };
+  }
+  if (approvedCount >= 1) {
+    return { label: 'Contributeur', cls: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/30 dark:text-blue-300 dark:border-blue-800' };
+  }
+  return null;
+}
+
 export default function Profile() {
   const navigate = useNavigate();
 
   const [currentUser, setCurrentUser] = useState(() => getCurrentUser());
   const [pendingUploads, setPendingUploads] = useState([]);
   const [userContributions, setUserContributions] = useState([]);
+  const [bookmarks, setBookmarks] = useState([]);
+  const [myModules, setMyModules] = useState([]);
+  const [myCycleId, setMyCycleId] = useState('deust');
   const [allFilieres, setAllFilieres] = useState(() => getLocalFilieres());
   const [filiereName, setFiliereName] = useState('');
   const [loading, setLoading] = useState(true);
+  const [previewResource, setPreviewResource] = useState(null);
 
   // تحديث الشعبة والمستوى للطالب من الملف الشخصي
   const [editingAcademic, setEditingAcademic] = useState(false);
@@ -44,6 +66,23 @@ export default function Profile() {
 
   const goToAdminUsers = () => navigate('/admin/users');
   const goToAdminUploads = () => navigate('/admin/uploads');
+
+  const loadAcademicModules = async (filieresList, specId, level) => {
+    const matched = filieresList.find((f) => f.id === specId);
+    if (!matched) {
+      setMyModules([]);
+      return;
+    }
+    setFiliereName(matched.name);
+    setMyCycleId(matched.cycleId);
+    const validSemesters = getSemestersForCycle(matched.cycleId);
+    if (validSemesters.some((s) => s.id === level)) {
+      const subs = await getSemesterSubjects(matched.cycleId, specId, level);
+      setMyModules(subs);
+    } else {
+      setMyModules([]);
+    }
+  };
 
   useEffect(() => {
     const init = async () => {
@@ -62,21 +101,17 @@ export default function Profile() {
       try {
         const filieres = await getFilieres();
         setAllFilieres(filieres);
-        const matched = filieres.find((f) => f.id === user.specialization);
-        if (matched) setFiliereName(matched.name);
+        await loadAcademicModules(filieres, user.specialization, user.level);
 
         if (isSupabaseConfigured) {
-          if (isStaffRole(user.role)) {
-            const [pending, contributions] = await Promise.all([
-              getPendingUploads(),
-              getUserContributions(user.id),
-            ]);
-            setPendingUploads(pending);
-            setUserContributions(contributions);
-          } else {
-            const contributions = await getUserContributions(user.id);
-            setUserContributions(contributions);
-          }
+          const [contributions, savedBookmarks, pending] = await Promise.all([
+            getUserContributions(user.id),
+            getUserBookmarks(),
+            isStaffRole(user.role) ? getPendingUploads() : Promise.resolve([]),
+          ]);
+          setUserContributions(contributions);
+          setBookmarks(savedBookmarks);
+          setPendingUploads(pending);
         } else {
           if (isStaffRole(user.role)) {
             setPendingUploads(getUploadedResources().filter((r) => r.status === 'pending'));
@@ -92,6 +127,18 @@ export default function Profile() {
     };
     init();
   }, [navigate]);
+
+  const contributionStats = useMemo(() => {
+    const approved = userContributions.filter((r) => r.status === 'approved');
+    const totalLikes = approved.reduce((sum, r) => sum + (r.likesCount || 0), 0);
+    const totalViews = approved.reduce((sum, r) => sum + (r.viewsCount || 0), 0);
+    return {
+      approvedCount: approved.length,
+      totalLikes,
+      totalViews,
+      badge: getContributorBadge(approved.length, totalLikes),
+    };
+  }, [userContributions]);
 
   const refreshPending = async () => {
     try {
@@ -135,6 +182,15 @@ export default function Profile() {
     }
   };
 
+  const handleRemoveBookmark = async (resourceId) => {
+    setBookmarks((prev) => prev.filter((item) => item.id !== resourceId));
+    try {
+      await toggleResourceBookmark(resourceId, true);
+    } catch (err) {
+      console.error('Error removing bookmark:', err);
+    }
+  };
+
   const handleSaveAcademic = async (e) => {
     e.preventDefault();
     setSavingAcademic(true);
@@ -143,8 +199,7 @@ export default function Profile() {
       const updated = await updateMyAcademicProfile(selectedSpec, selectedLevel);
       if (updated) {
         setCurrentUser(updated);
-        const matched = allFilieres.find((f) => f.id === updated.specialization);
-        setFiliereName(matched?.name || updated.specialization);
+        await loadAcademicModules(allFilieres, updated.specialization, updated.level);
       }
       setEditingAcademic(false);
       setAcademicMessage('Votre filière et votre semestre ont été mis à jour.');
@@ -174,7 +229,7 @@ export default function Profile() {
   return (
     <div className="max-w-4xl mx-auto space-y-10 py-6">
       {/* كارت معلومات الملف الشخصي */}
-      <section className="bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700/80 rounded-2xl p-6 sm:p-8 shadow-sm space-y-5">
+      <section className="bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700/80 rounded-2xl p-6 sm:p-8 shadow-sm space-y-6">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6">
           <div className="flex items-center space-x-4">
             <div className="w-16 h-16 rounded-full bg-blue-100 dark:bg-blue-950 flex items-center justify-center text-blue-900 dark:text-blue-400 font-extrabold text-2xl">
@@ -191,6 +246,11 @@ export default function Profile() {
                 {currentUser.role === 'moderator' && (
                   <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950 text-blue-700 dark:text-blue-400 border border-blue-200 dark:border-blue-900">
                     Modérateur
+                  </span>
+                )}
+                {!isAdmin && contributionStats.badge && (
+                  <span className={`text-[10px] uppercase font-bold px-2 py-0.5 rounded-full border ${contributionStats.badge.cls}`}>
+                    {contributionStats.badge.label}
                   </span>
                 )}
               </h2>
@@ -221,6 +281,22 @@ export default function Profile() {
             >
               Se déconnecter
             </button>
+          </div>
+        </div>
+
+        {/* إحصائيات فضاء الطالب (UniSpace) */}
+        <div className="grid grid-cols-3 gap-3 pt-4 border-t border-slate-100 dark:border-zinc-700/60 text-center">
+          <div className="p-3 rounded-xl bg-slate-50 dark:bg-zinc-900/50">
+            <div className="text-lg sm:text-xl font-bold text-amber-600 dark:text-amber-400">{bookmarks.length}</div>
+            <div className="text-[11px] text-slate-500 dark:text-zinc-400">Favoris</div>
+          </div>
+          <div className="p-3 rounded-xl bg-slate-50 dark:bg-zinc-900/50">
+            <div className="text-lg sm:text-xl font-bold text-blue-900 dark:text-blue-400">{contributionStats.approvedCount}</div>
+            <div className="text-[11px] text-slate-500 dark:text-zinc-400">Publiés</div>
+          </div>
+          <div className="p-3 rounded-xl bg-slate-50 dark:bg-zinc-900/50">
+            <div className="text-lg sm:text-xl font-bold text-emerald-600 dark:text-emerald-400">{contributionStats.totalLikes}</div>
+            <div className="text-[11px] text-slate-500 dark:text-zinc-400">Votes « Utile »</div>
           </div>
         </div>
 
@@ -397,13 +473,113 @@ export default function Profile() {
         </section>
       )}
 
-      {/* مساهمات المستخدم (للطالب وللمشرف المساعد) */}
+      {/* موادي الحالية (اختصار مباشر للوحدات في UniSpace) */}
+      {!loading && !isAdmin && myModules.length > 0 && (
+        <section className="space-y-4">
+          <div className="flex items-center justify-between border-b border-slate-200 dark:border-zinc-800 pb-2">
+            <div>
+              <h2 className="text-xl font-bold text-slate-900 dark:text-white">
+                Mes Modules ({currentUser.level})
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
+                Accès direct aux matières de votre semestre actuel ({filiereName}).
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {myModules.map((sub) => (
+              <Link
+                key={sub.id}
+                to={`/specializations/${currentUser.specialization}/semesters/${currentUser.level}/subjects/${sub.id}?cycle=${myCycleId}`}
+                className="p-4 bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700/80 rounded-xl hover:border-blue-900 dark:hover:border-blue-500 hover:shadow-sm transition flex items-center justify-between gap-2 group"
+              >
+                <span className="font-semibold text-sm text-slate-800 dark:text-zinc-200 group-hover:text-blue-900 dark:group-hover:text-blue-400 truncate">
+                  {sub.name}
+                </span>
+                <span className="text-slate-400 group-hover:text-blue-900 dark:group-hover:text-blue-400 text-xs flex-shrink-0">&rarr;</span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* المفضلة / الملفات المحفوظة للمراجعة (Mes Favoris) */}
+      {!loading && isSupabaseConfigured && (
+        <section className="space-y-4">
+          <div className="border-b border-slate-200 dark:border-zinc-800 pb-2">
+            <h2 className="text-xl font-bold text-slate-900 dark:text-white">
+              Mes Favoris ({bookmarks.length})
+            </h2>
+            <p className="text-sm text-slate-500 dark:text-zinc-400 mt-0.5">
+              Vos cours, résumés et examens enregistrés pour réviser rapidement.
+            </p>
+          </div>
+
+          {bookmarks.length === 0 ? (
+            <div className="text-center py-8 bg-slate-50 dark:bg-zinc-800/30 border border-dashed border-slate-200 dark:border-zinc-800 rounded-2xl text-xs sm:text-sm text-slate-400">
+              Aucun favori enregistré. Cliquez sur l’icône marque-page d’un document pour le retrouver ici.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {bookmarks.map((res) => (
+                <div
+                  key={res.id}
+                  onClick={() => setPreviewResource(res)}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setPreviewResource(res);
+                    }
+                  }}
+                  className="p-4 bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700/80 hover:border-blue-900/50 dark:hover:border-blue-500/60 rounded-xl flex items-center justify-between gap-3 cursor-pointer transition group"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-50 dark:bg-blue-950/50 text-blue-900 dark:text-blue-300 uppercase">
+                        {resourceCategoryLabels[res.category] || 'Doc'}
+                      </span>
+                      <span className="text-[11px] text-slate-400 dark:text-zinc-500 truncate">
+                        {res.subjectId} ({res.semesterId})
+                      </span>
+                    </div>
+                    <h3 className="font-semibold text-sm text-slate-800 dark:text-zinc-100 group-hover:text-blue-900 dark:group-hover:text-blue-400 truncate mt-1.5">
+                      {res.title}
+                    </h3>
+                    <p className="text-[11px] text-slate-400 dark:text-zinc-500 mt-0.5">
+                      👍 {res.likesCount || 0} • 👁 {res.viewsCount || 0} • {res.size}
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleRemoveBookmark(res.id);
+                    }}
+                    title="Retirer des favoris"
+                    className="p-2 rounded-lg text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition flex-shrink-0 cursor-pointer"
+                  >
+                    <svg className="w-4 h-4" fill="currentColor" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
+                    </svg>
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* مساهمات المستخدم */}
       {!loading && !isAdmin && (
         <section className="space-y-6">
           <div className="border-b border-slate-200 dark:border-zinc-800 pb-2">
             <h2 className="text-xl font-bold text-slate-900 dark:text-white">Mes Contributions</h2>
             <p className="text-sm text-slate-500 dark:text-zinc-400 mt-1">
-              Suivez l'état des documents que vous avez partagés sur UniShare.
+              Suivez l'état et l'impact des documents que vous avez partagés sur UniShare.
             </p>
           </div>
 
@@ -427,6 +603,7 @@ export default function Profile() {
                     </span>
                     <p className="text-xs text-slate-400 dark:text-zinc-500 mt-1">
                       Partagé le {res.date} • Module: {res.subjectId}
+                      {res.status === 'approved' ? ` • 👍 ${res.likesCount || 0} • 👁 ${res.viewsCount || 0}` : ''}
                     </p>
                     {res.status === 'rejected' && res.rejectionReason && (
                       <p className="text-xs text-red-600 dark:text-red-400 mt-1 italic">
@@ -452,6 +629,8 @@ export default function Profile() {
           )}
         </section>
       )}
+
+      <ResourcePreviewModal resource={previewResource} onClose={() => setPreviewResource(null)} />
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
+import BrandLogo from '../components/BrandLogo';
 import { loginUser, registerUser, getFilieres as getLocalFilieres } from '../data/mockData';
 import {
   getFilieres,
@@ -191,8 +192,8 @@ export default function Auth() {
 
       <div className="max-w-md w-full space-y-8 bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700/80 rounded-3xl p-8 shadow-xl">
         <div className="text-center">
-          <div className="w-12 h-12 rounded-2xl bg-blue-900 dark:bg-blue-600 flex items-center justify-center text-white font-bold text-2xl mx-auto shadow-sm">
-            U
+          <div className="flex justify-center">
+            <BrandLogo size="lg" showText={false} />
           </div>
           <h2 className="mt-6 text-3xl font-extrabold text-slate-900 dark:text-white">
             {isRecovery ? 'Réinitialiser le mot de passe' : isLogin ? 'Connexion à UniShare' : 'Créer un compte'}

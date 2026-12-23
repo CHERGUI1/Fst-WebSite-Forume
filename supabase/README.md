@@ -9,6 +9,7 @@
    - `202612230001_sync_subjects_and_fixes.sql` — creates the shared `subjects` table (83 default modules), moves `is_admin()` to the non-exposed `private` schema, fixes RLS performance/security lints, scopes `comments` by filière/semester, makes the signup trigger conflict-safe, and allows unlinked Storage cleanup.
    - `202612230002_allow_external_resource_links.sql` — allows external links (Google Drive, Mega, OneDrive) for courses, TDs, and exams.
    - `202612230003_moderator_role_and_self_profile.sql` — establishes the `student -> moderator -> admin` role hierarchy, enables safe student self-update of specialization/level, and grants moderators review/comment-moderation RLS permissions.
+   - `202612230004_likes_bookmarks_views.sql` — adds `likes_count` & `views_count` on `resources`, `resource_likes` with automatic count trigger, `resource_bookmarks`, and `increment_resource_views` RPC.
 4. Create the first account using the app, then promote it to admin from the SQL Editor:
 
 ```sql

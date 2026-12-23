@@ -4,7 +4,25 @@
 
 ---
 
-## [v1.6.0] — 2026-12-23 — تطوير صفحة `À propos` (رسوم توضيحية + FAQ) وإضافة Footer للموقع *(قيد الرفع إلى Git)*
+## [v1.7.0] — 2026-12-23 — شعار جديد، نظام الإعجابات (`Utile`) والمشاهدات، وتطوير فضاء الطالب (`UniSpace`) *(قيد الرفع إلى Git)*
+
+> **قاعدة البيانات:** تم تطبيق Migration `likes_bookmarks_views` ([202612230004_likes_bookmarks_views.sql](supabase/migrations/202612230004_likes_bookmarks_views.sql)) مباشرة على مشروع Supabase (`uwaymlwpeypeyrxjhrhv`).
+
+### التعديلات والميزات المطبّقة
+- **شعار UniShare جديد بالكامل ([public/favicon.svg](public/favicon.svg) + [src/components/BrandLogo.jsx](src/components/BrandLogo.jsx)):**
+  - تصميم شعار متجهي حديث بتدرّج أزرق أنيق وحرف `U` هندسي مع نقطة مضيئة (إزالة المربع الأزرق المزدوج القديم) واعتماده في الهيدر والفوتر وصفحة المصادقة وأيقونة المتصفح.
+- **نظام الإعجابات (`Utile` 👍) والمشاهدات (`👁`) والترتيب بالأفضل:**
+  - إضافة جدولي `public.resource_likes` و `public.resource_bookmarks` وعمودي `likes_count` و `views_count` على `public.resources` مع Trigger تلقائي في مخطط `private` و RPC آمن لعدّ المشاهدات.
+  - إضافة أزرار **Utile (👍)** و **Favori (🔖)** وعداد **المشاهدات (👁)** في بطاقات الموارد وفيديوهات YouTube وداخل نافذة المعاينة المدمجة (`ResourcePreviewModal.jsx`).
+  - إضافة قائمة **ترتيب** في `Subject.jsx` (`Plus récents` / `Les plus appréciés`) حتى يتعرف الطالب فوراً على أفضل الملخصات والفيديوهات.
+- **تطوير فضاء الطالب (`Profile.jsx` / UniSpace):**
+  - إضافة قسم **Mes Favoris** لحفظ أفضل الملخصات والامتحانات للمراجعة وفتحها مباشرة بالمعاينة المدمجة.
+  - إضافة قسم **Mes Modules** للوصول بنقرة واحدة لمواد السداسي الحالي للطالب.
+  - إضافة **شريط إحصائيات شخصي** (`Favoris` / `Publiés` / `Votes Utile`) مع **شارات تحفيزية تلقائية** (`Contributeur` / `Contributeur Actif` / `Top Contributeur`).
+
+---
+
+## [v1.6.0] — 2026-12-23 — تطوير صفحة `À propos` (رسوم توضيحية + FAQ) وإضافة Footer للموقع
 
 ### التعديلات والميزات المطبّقة
 - **رسوم توضيحية خفيفة (`src/components/AboutIllustrations.jsx`):**

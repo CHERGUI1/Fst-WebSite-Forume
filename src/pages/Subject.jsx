@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import ResourceCard from '../components/ResourceCard';
 import ResourcePreviewModal from '../components/ResourcePreviewModal';
 import {
@@ -22,6 +22,11 @@ import {
   deleteSubjectComment,
   getActiveProfile,
   getSemesterSubjects,
+  getUserLikedResourceIds,
+  getUserBookmarkedResourceIds,
+  toggleResourceLike,
+  toggleResourceBookmark,
+  recordResourceView,
   isStaffRole,
 } from '../lib/supabaseService';
 
@@ -32,7 +37,9 @@ export default function Subject() {
 }
 
 function SubjectContent({ specId, semesterId, subjectId }) {
+  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const viewedIdsRef = useRef(new Set());
   const cycleId = searchParams.get('cycle') || 'deust';
   const validSemesters = getSemestersForCycle(cycleId);
   const semester = validSemesters.find((item) => item.id === semesterId) || getSemesterById(semesterId);
@@ -51,9 +58,12 @@ function SubjectContent({ specId, semesterId, subjectId }) {
   ));
   const [loadingResources, setLoadingResources] = useState(isSupabaseConfigured);
 
-  // تبويب التصفية السريعة ونافذة المعاينة المدمجة
+  // تبويب التصفية السريعة، الترتيب، المفضلة، والإعجابات
   const [activeTab, setActiveTab] = useState('all'); // 'all' | 'courses' | 'td' | 'exams' | 'youtube'
+  const [sortBy, setSortBy] = useState('recent'); // 'recent' | 'popular'
   const [previewResource, setPreviewResource] = useState(null);
+  const [likedIds, setLikedIds] = useState(() => new Set());
+  const [bookmarkedIds, setBookmarkedIds] = useState(() => new Set());
 
   // حالات نموذج الرفع
   const [uploadTitle, setUploadTitle] = useState('');
@@ -68,12 +78,23 @@ function SubjectContent({ specId, semesterId, subjectId }) {
   // حالات منتدى المناقشة
   const [commentText, setCommentText] = useState('');
 
-  // مزامنة الملف الشخصي
+  // مزامنة الملف الشخصي والإعجابات والمفضلة
   useEffect(() => {
     let isMounted = true;
     getActiveProfile()
-      .then((profile) => {
-        if (isMounted) setCurrentUser(profile);
+      .then(async (profile) => {
+        if (!isMounted) return;
+        setCurrentUser(profile);
+        if (profile && isSupabaseConfigured) {
+          const [likes, bookmarks] = await Promise.all([
+            getUserLikedResourceIds(),
+            getUserBookmarkedResourceIds(),
+          ]);
+          if (isMounted) {
+            setLikedIds(likes);
+            setBookmarkedIds(bookmarks);
+          }
+        }
       })
       .catch((error) => {
         console.error('Error loading active profile:', error);
@@ -134,7 +155,98 @@ function SubjectContent({ specId, semesterId, subjectId }) {
   );
 
   const getCombinedResources = (category) => {
-    return approvedUploads.filter((resource) => resource.category === category);
+    const list = approvedUploads.filter((resource) => resource.category === category);
+    if (sortBy === 'popular') {
+      return [...list].sort(
+        (a, b) => (b.likesCount || 0) - (a.likesCount || 0) || (b.viewsCount || 0) - (a.viewsCount || 0)
+      );
+    }
+    return list;
+  };
+
+  const handleOpenPreview = (res) => {
+    setPreviewResource(res);
+    if (res?.id && !viewedIdsRef.current.has(res.id)) {
+      viewedIdsRef.current.add(res.id);
+      recordResourceView(res.id);
+      setApprovedUploads((prev) =>
+        prev.map((item) => (item.id === res.id ? { ...item, viewsCount: (item.viewsCount || 0) + 1 } : item))
+      );
+    }
+  };
+
+  const handleToggleLike = async (resourceId) => {
+    if (!currentUser) {
+      if (window.confirm('Connectez-vous pour marquer cette ressource comme utile. Aller à la page de connexion ?')) {
+        navigate('/auth');
+      }
+      return;
+    }
+
+    const wasLiked = likedIds.has(resourceId);
+    const delta = wasLiked ? -1 : 1;
+
+    setLikedIds((prev) => {
+      const next = new Set(prev);
+      if (wasLiked) next.delete(resourceId);
+      else next.add(resourceId);
+      return next;
+    });
+    setApprovedUploads((prev) =>
+      prev.map((item) =>
+        item.id === resourceId ? { ...item, likesCount: Math.max(0, (item.likesCount || 0) + delta) } : item
+      )
+    );
+    setPreviewResource((prev) =>
+      prev && prev.id === resourceId ? { ...prev, likesCount: Math.max(0, (prev.likesCount || 0) + delta) } : prev
+    );
+
+    try {
+      await toggleResourceLike(resourceId, wasLiked);
+    } catch (err) {
+      // Revert optimistic update on failure
+      setLikedIds((prev) => {
+        const next = new Set(prev);
+        if (wasLiked) next.add(resourceId);
+        else next.delete(resourceId);
+        return next;
+      });
+      setApprovedUploads((prev) =>
+        prev.map((item) =>
+          item.id === resourceId ? { ...item, likesCount: Math.max(0, (item.likesCount || 0) - delta) } : item
+        )
+      );
+      alert(err.message || 'Impossible de mettre à jour votre vote.');
+    }
+  };
+
+  const handleToggleBookmark = async (resourceId) => {
+    if (!currentUser) {
+      if (window.confirm('Connectez-vous pour enregistrer cette ressource dans vos favoris. Aller à la page de connexion ?')) {
+        navigate('/auth');
+      }
+      return;
+    }
+
+    const wasBookmarked = bookmarkedIds.has(resourceId);
+    setBookmarkedIds((prev) => {
+      const next = new Set(prev);
+      if (wasBookmarked) next.delete(resourceId);
+      else next.add(resourceId);
+      return next;
+    });
+
+    try {
+      await toggleResourceBookmark(resourceId, wasBookmarked);
+    } catch (err) {
+      setBookmarkedIds((prev) => {
+        const next = new Set(prev);
+        if (wasBookmarked) next.add(resourceId);
+        else next.delete(resourceId);
+        return next;
+      });
+      alert(err.message || 'Impossible de mettre à jour vos favoris.');
+    }
   };
 
   const emptyResourcesMessage = loadingResources
@@ -301,34 +413,51 @@ function SubjectContent({ specId, semesterId, subjectId }) {
         )}
       </div>
 
-      {/* تبويبات التصفية السريعة (ممتازة للهاتف) */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1">
-        {filterTabs.map((tab) => {
-          const isActive = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveTab(tab.id)}
-              className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition whitespace-nowrap flex items-center gap-1.5 cursor-pointer ${
-                isActive
-                  ? 'bg-blue-900 dark:bg-blue-600 text-white shadow-xs'
-                  : 'bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-600 dark:text-zinc-300 hover:border-blue-900 dark:hover:border-blue-500'
-              }`}
-            >
-              <span>{tab.label}</span>
-              <span
-                className={`text-[10px] px-1.5 py-0.5 rounded-full ${
+      {/* تبويبات التصفية السريعة + الترتيب (الأحدث / الأكثر استحساناً) */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+          {filterTabs.map((tab) => {
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition whitespace-nowrap flex items-center gap-1.5 cursor-pointer ${
                   isActive
-                    ? 'bg-white/20 text-white'
-                    : 'bg-slate-100 dark:bg-zinc-700 text-slate-500 dark:text-zinc-400'
+                    ? 'bg-blue-900 dark:bg-blue-600 text-white shadow-xs'
+                    : 'bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-600 dark:text-zinc-300 hover:border-blue-900 dark:hover:border-blue-500'
                 }`}
               >
-                {tab.count}
-              </span>
-            </button>
-          );
-        })}
+                <span>{tab.label}</span>
+                <span
+                  className={`text-[10px] px-1.5 py-0.5 rounded-full ${
+                    isActive
+                      ? 'bg-white/20 text-white'
+                      : 'bg-slate-100 dark:bg-zinc-700 text-slate-500 dark:text-zinc-400'
+                  }`}
+                >
+                  {tab.count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex items-center gap-2 flex-shrink-0">
+          <label htmlFor="sort-resources" className="text-xs text-slate-400 dark:text-zinc-500 font-medium">
+            Trier :
+          </label>
+          <select
+            id="sort-resources"
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value)}
+            className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-700 dark:text-zinc-200 focus:outline-none focus:ring-2 focus:ring-blue-900 dark:focus:ring-blue-600"
+          >
+            <option value="recent">Plus récents</option>
+            <option value="popular">Les plus appréciés</option>
+          </select>
+        </div>
       </div>
 
       <div className="space-y-8">
@@ -345,7 +474,11 @@ function SubjectContent({ specId, semesterId, subjectId }) {
                     {...resource}
                     type="Cours"
                     detailPath={detailPath('courses', resource.id)}
-                    onPreview={setPreviewResource}
+                    isLiked={likedIds.has(resource.id)}
+                    isBookmarked={bookmarkedIds.has(resource.id)}
+                    onPreview={handleOpenPreview}
+                    onToggleLike={handleToggleLike}
+                    onToggleBookmark={handleToggleBookmark}
                   />
                 ))}
               </div>
@@ -366,7 +499,11 @@ function SubjectContent({ specId, semesterId, subjectId }) {
                     {...resource}
                     type="TD"
                     detailPath={detailPath('td', resource.id)}
-                    onPreview={setPreviewResource}
+                    isLiked={likedIds.has(resource.id)}
+                    isBookmarked={bookmarkedIds.has(resource.id)}
+                    onPreview={handleOpenPreview}
+                    onToggleLike={handleToggleLike}
+                    onToggleBookmark={handleToggleBookmark}
                   />
                 ))}
               </div>
@@ -387,7 +524,11 @@ function SubjectContent({ specId, semesterId, subjectId }) {
                     {...resource}
                     type="Examen"
                     detailPath={detailPath('exams', resource.id)}
-                    onPreview={setPreviewResource}
+                    isLiked={likedIds.has(resource.id)}
+                    isBookmarked={bookmarkedIds.has(resource.id)}
+                    onPreview={handleOpenPreview}
+                    onToggleLike={handleToggleLike}
+                    onToggleBookmark={handleToggleBookmark}
                   />
                 ))}
               </div>
@@ -402,34 +543,63 @@ function SubjectContent({ specId, semesterId, subjectId }) {
               <p className="text-sm text-slate-400 dark:text-zinc-500 italic">{emptyResourcesMessage}</p>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {combinedVideos.map((video) => (
-                  <button
-                    key={video.id}
-                    type="button"
-                    onClick={() => setPreviewResource({ ...video, category: 'youtube' })}
-                    className="p-4 bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 hover:border-blue-900/50 dark:hover:border-blue-500/60 rounded-xl flex space-x-4 hover:shadow-md cursor-pointer transition group text-left"
-                  >
-                    <div className="w-32 h-20 bg-slate-100 dark:bg-zinc-700 rounded-lg flex-shrink-0 flex items-center justify-center relative overflow-hidden">
-                      <div className="w-8 h-8 rounded-full bg-red-600 flex items-center justify-center text-white shadow-sm z-10">
-                        <svg className="w-4 h-4 ml-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                {combinedVideos.map((video) => {
+                  const isVidLiked = likedIds.has(video.id);
+                  const isVidSaved = bookmarkedIds.has(video.id);
+                  return (
+                    <div
+                      key={video.id}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => handleOpenPreview({ ...video, category: 'youtube' })}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          handleOpenPreview({ ...video, category: 'youtube' });
+                        }
+                      }}
+                      className="p-4 bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 hover:border-blue-900/50 dark:hover:border-blue-500/60 rounded-xl flex space-x-4 hover:shadow-md cursor-pointer transition group text-left"
+                    >
+                      <div className="w-28 sm:w-32 h-20 bg-slate-100 dark:bg-zinc-700 rounded-lg flex-shrink-0 flex items-center justify-center relative overflow-hidden">
+                        <div className="w-8 h-8 rounded-full bg-red-600 flex items-center justify-center text-white shadow-sm z-10">
+                          <svg className="w-4 h-4 ml-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                        </div>
                       </div>
-                      {video.duration && (
-                        <span className="absolute bottom-1 right-1 bg-black/70 text-[9px] text-white px-1 rounded font-medium">{video.duration}</span>
-                      )}
-                    </div>
-                    <div className="flex flex-col justify-between py-0.5 min-w-0 flex-1">
-                      <div>
-                        <h4 className="font-semibold text-sm text-slate-800 dark:text-zinc-100 line-clamp-2 group-hover:text-blue-900 dark:group-hover:text-blue-400 transition">
-                          {video.title}
-                        </h4>
-                        <p className="text-xs text-slate-400 dark:text-zinc-500 mt-1">{video.channel || video.author || 'UniShare'}</p>
+                      <div className="flex flex-col justify-between py-0.5 min-w-0 flex-1">
+                        <div>
+                          <h4 className="font-semibold text-sm text-slate-800 dark:text-zinc-100 line-clamp-2 group-hover:text-blue-900 dark:group-hover:text-blue-400 transition">
+                            {video.title}
+                          </h4>
+                          <p className="text-xs text-slate-400 dark:text-zinc-500 mt-0.5">{video.channel || video.author || 'UniShare'}</p>
+                        </div>
+                        <div className="flex items-center justify-between pt-2 text-[11px] text-slate-400 dark:text-zinc-500">
+                          <div className="flex items-center gap-2.5">
+                            <button
+                              type="button"
+                              onClick={(e) => { e.stopPropagation(); handleToggleLike(video.id); }}
+                              className={`inline-flex items-center gap-1 font-semibold px-1.5 py-0.5 rounded transition cursor-pointer ${
+                                isVidLiked ? 'text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/50' : 'hover:text-blue-700 dark:hover:text-blue-400'
+                              }`}
+                            >
+                              👍 {video.likesCount || 0}
+                            </button>
+                            <span>👁 {video.viewsCount || 0}</span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={(e) => { e.stopPropagation(); handleToggleBookmark(video.id); }}
+                            title={isVidSaved ? 'Retirer des favoris' : 'Sauvegarder'}
+                            className={`p-1 rounded transition cursor-pointer ${isVidSaved ? 'text-amber-500' : 'hover:text-amber-500'}`}
+                          >
+                            <svg className="w-3.5 h-3.5" fill={isVidSaved ? 'currentColor' : 'none'} stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
+                            </svg>
+                          </button>
+                        </div>
                       </div>
-                      {video.views && (
-                        <span className="text-[10px] text-slate-400 dark:text-zinc-500">{video.views}</span>
-                      )}
                     </div>
-                  </button>
-                ))}
+                  );
+                })}
               </div>
             )}
           </section>
@@ -689,7 +859,14 @@ function SubjectContent({ specId, semesterId, subjectId }) {
         </div>
       </section>
 
-      <ResourcePreviewModal resource={previewResource} onClose={() => setPreviewResource(null)} />
+      <ResourcePreviewModal
+        resource={previewResource}
+        onClose={() => setPreviewResource(null)}
+        isLiked={previewResource ? likedIds.has(previewResource.id) : false}
+        isBookmarked={previewResource ? bookmarkedIds.has(previewResource.id) : false}
+        onToggleLike={handleToggleLike}
+        onToggleBookmark={handleToggleBookmark}
+      />
     </div>
   );
 }
