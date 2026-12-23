@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { getCurrentUser } from '../data/mockData';
-import { getActiveProfile, getPendingUploadsCount, isStaffRole } from '../lib/supabaseService';
+import { getActiveProfile, getPendingUploadsCount, isStaffRole, PENDING_CHANGED_EVENT } from '../lib/supabaseService';
 
 
 const cycles = [
@@ -16,13 +16,21 @@ export default function Layout({ children }) {
 
   useEffect(() => {
     let active = true;
+    let isStaff = false;
+
+    const refreshPending = () => {
+      if (!isStaff) return;
+      getPendingUploadsCount().then((count) => {
+        if (active) setPendingCount(count);
+      });
+    };
+
     getActiveProfile().then((p) => {
       if (!active) return;
       setCurrentUser(p);
-      if (isStaffRole(p?.role)) {
-        getPendingUploadsCount().then((count) => {
-          if (active) setPendingCount(count);
-        });
+      isStaff = isStaffRole(p?.role);
+      if (isStaff) {
+        refreshPending();
       } else {
         setPendingCount(0);
       }
@@ -33,7 +41,16 @@ export default function Layout({ children }) {
         setPendingCount(0);
       }
     });
-    return () => { active = false; };
+
+    const handlePendingChanged = () => {
+      refreshPending();
+    };
+    window.addEventListener(PENDING_CHANGED_EVENT, handlePendingChanged);
+
+    return () => {
+      active = false;
+      window.removeEventListener(PENDING_CHANGED_EVENT, handlePendingChanged);
+    };
   }, []);
 
   const [darkMode, setDarkMode] = useState(() => {

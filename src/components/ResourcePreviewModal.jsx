@@ -1,7 +1,15 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { getResourcePreviewInfo } from '../lib/previewUtils';
 
 export default function ResourcePreviewModal({ resource, onClose }) {
+  const [frameLoaded, setFrameLoaded] = useState(false);
+  const [reloadNonce, setReloadNonce] = useState(0);
+
+  useEffect(() => {
+    setFrameLoaded(false);
+    setReloadNonce(0);
+  }, [resource]);
+
   useEffect(() => {
     if (!resource) return undefined;
     const handleKeyDown = (e) => {
@@ -33,7 +41,7 @@ export default function ResourcePreviewModal({ resource, onClose }) {
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top bar */}
-        <header className="flex items-center justify-between gap-3 px-4 py-3 border-b border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 flex-shrink-0">
+        <header className="flex items-center justify-between gap-2 sm:gap-3 px-4 py-3 border-b border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 flex-shrink-0">
           <div className="min-w-0 flex-1">
             <h3 className="font-bold text-sm sm:text-base text-slate-900 dark:text-white truncate">
               {resource.title}
@@ -45,7 +53,23 @@ export default function ResourcePreviewModal({ resource, onClose }) {
             </p>
           </div>
 
-          <div className="flex items-center gap-2 flex-shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
+            {preview.usesExternalViewer && (
+              <button
+                type="button"
+                onClick={() => {
+                  setFrameLoaded(false);
+                  setReloadNonce((n) => n + 1);
+                }}
+                title="Recharger l’aperçu"
+                className="p-2 rounded-lg bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 hover:bg-slate-200 dark:hover:bg-zinc-700 transition cursor-pointer"
+              >
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                </svg>
+              </button>
+            )}
+
             {preview.downloadUrl && (
               <a
                 href={preview.downloadUrl}
@@ -89,14 +113,27 @@ export default function ResourcePreviewModal({ resource, onClose }) {
         </header>
 
         {/* Preview body */}
-        <div className="flex-1 bg-slate-100 dark:bg-zinc-950 overflow-auto flex items-center justify-center">
+        <div className="relative flex-1 bg-slate-100 dark:bg-zinc-950 overflow-auto flex items-center justify-center">
           {preview.kind === 'iframe' && preview.embedUrl ? (
-            <iframe
-              src={preview.embedUrl}
-              title={resource.title}
-              className="w-full h-full border-0 bg-white"
-              allow="autoplay; fullscreen"
-            />
+            <>
+              {!frameLoaded && (
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-xs text-slate-500 dark:text-zinc-400 pointer-events-none">
+                  <svg className="animate-spin w-5 h-5 text-blue-900 dark:text-blue-500" fill="none" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
+                  </svg>
+                  <span>Chargement de l’aperçu...</span>
+                </div>
+              )}
+              <iframe
+                key={`${preview.embedUrl}-${reloadNonce}`}
+                src={preview.embedUrl}
+                title={resource.title}
+                onLoad={() => setFrameLoaded(true)}
+                className="w-full h-full border-0 bg-white relative z-10"
+                allow="autoplay; fullscreen"
+              />
+            </>
           ) : preview.kind === 'youtube' && preview.embedUrl ? (
             <div className="w-full max-w-4xl aspect-video p-2 sm:p-6">
               <iframe

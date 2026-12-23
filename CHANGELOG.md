@@ -4,7 +4,18 @@
 
 ---
 
-## [v1.5.0] — 2026-12-23 — المرحلة 2: العارض المدمج، رتبة `moderator`، وأدوات الأدمن الكاملة *(قيد الرفع إلى Git)*
+## [v1.5.1] — 2026-12-23 — إصلاح معاينة PDF على الهاتف وتحديث شارة الإشعارات فوراً *(قيد الرفع إلى Git)*
+
+### المشاكل التي تم إصلاحها
+1. **ظهور زر `Open` بدل معاينة الـ PDF مباشرة على الهاتف (Android Chrome):**
+   - السبب: متصفح Chrome على أندرويد لا يعرض ملفات الـ PDF الخام داخل `<iframe>` بل يبدّلها بزر `Open` (على عكس الحاسوب).
+   - الإصلاح في [src/lib/previewUtils.js](src/lib/previewUtils.js) و [src/components/ResourcePreviewModal.jsx](src/components/ResourcePreviewModal.jsx): تمرير ملفات PDF و Word و PowerPoint تلقائياً عبر **Google Docs Viewer (`gview?embedded=true`)** على الهواتف لعرض الصفحات مباشرة داخل نافذة المعاينة، مع إضافة مؤشر تحميل وزر إعادة تحميل سريع (`Recharger`) في حال بطء الشبكة. *(ملاحظة: روابط Google Drive تعمل أصلاً عبر `/preview` على الهاتف والحاسوب).*
+2. **بقاء شارة الإشعار الحمراء (`1`) بعد قبول أو رفض الملف حتى عمل Reload:**
+   - الإصلاح في [src/lib/supabaseService.js](src/lib/supabaseService.js) و [src/components/Layout.jsx](src/components/Layout.jsx): إطلاق حدث `unishare:pending-changed` تلقائياً عند `approveUpload` و `rejectUpload` و `deleteUpload` و `uploadResource` ليُحدّث الهيدر العداد ويُخفي النقطة الحمراء فوراً بدون Reload.
+
+---
+
+## [v1.5.0] — 2026-12-23 — المرحلة 2: العارض المدمج، رتبة `moderator`، وأدوات الأدمن الكاملة
 
 > **قاعدة البيانات:** تم تطبيق Migration `moderator_role_and_self_profile` ([202612230003_moderator_role_and_self_profile.sql](supabase/migrations/202612230003_moderator_role_and_self_profile.sql)) مباشرة على مشروع Supabase (`uwaymlwpeypeyrxjhrhv`) والتحقق عبر Advisors (صفر تحذيرات RLS أو Security Definer).
 

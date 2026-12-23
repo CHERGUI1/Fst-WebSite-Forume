@@ -349,6 +349,14 @@ export async function getActiveProfile() {
   return fallback;
 }
 
+export const PENDING_CHANGED_EVENT = 'unishare:pending-changed';
+
+export const notifyPendingCountChanged = () => {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(PENDING_CHANGED_EVENT));
+  }
+};
+
 export const isStaffRole = (role) => role === 'admin' || role === 'moderator';
 
 export async function updateMyAcademicProfile(specialization, level) {
@@ -534,6 +542,7 @@ export async function uploadResource({
     throw new Error(`Erreur d'enregistrement: ${insertError.message}`);
   }
 
+  notifyPendingCountChanged();
   return inserted;
 }
 
@@ -675,6 +684,7 @@ export async function approveUpload(resourceId) {
     .eq('id', resourceId);
 
   if (error) throw error;
+  notifyPendingCountChanged();
 }
 
 // Reject resource
@@ -694,6 +704,7 @@ export async function rejectUpload(resourceId, reason = '') {
     .eq('id', resourceId);
 
   if (error) throw error;
+  notifyPendingCountChanged();
 }
 
 // Delete resource (removes file from bucket + row from DB)
@@ -714,6 +725,7 @@ export async function deleteUpload(resourceId, filePath = null) {
     .eq('id', resourceId);
 
   if (error) throw error;
+  notifyPendingCountChanged();
 }
 
 // 3. USER MANAGEMENT (Admin)

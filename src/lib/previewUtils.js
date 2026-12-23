@@ -1,6 +1,11 @@
 // Helpers to resolve instant in-app previews and direct download links
 // for Google Drive, YouTube, and Supabase Storage resources.
 
+export function isMobileDevice() {
+  if (typeof navigator === 'undefined') return false;
+  return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+}
+
 export function extractGoogleDriveFileId(url) {
   if (!url || typeof url !== 'string') return null;
   const patterns = [
@@ -48,7 +53,7 @@ export function getResourcePreviewInfo(resource) {
     };
   }
 
-  // 2. Google Drive document/file (PDF, DOCX, PPTX, Images — native Google preview!)
+  // 2. Google Drive document/file (native Google HTML preview — works on BOTH mobile & desktop!)
   const driveId = extractGoogleDriveFileId(url);
   if (driveId) {
     return {
@@ -70,16 +75,24 @@ export function getResourcePreviewInfo(resource) {
     };
   }
 
-  if (lowerFormat === 'pdf') {
+  const isDocOrPdf = ['pdf', 'doc', 'docx', 'ppt', 'pptx'].includes(lowerFormat);
+  if (isDocOrPdf) {
+    // Desktop browsers natively render PDFs inside <iframe>.
+    // Mobile browsers (Android Chrome / WebViews) replace raw PDF iframes with a gray "Open" button,
+    // so we route mobile PDFs and Office docs through Google Docs Viewer for instant inline rendering.
+    const useGoogleViewer = isMobileDevice() || lowerFormat !== 'pdf';
     return {
       kind: 'iframe',
-      embedUrl: url,
+      embedUrl: useGoogleViewer
+        ? `https://docs.google.com/gview?embedded=true&url=${encodeURIComponent(url)}`
+        : url,
       downloadUrl: url,
       openUrl: url,
+      usesExternalViewer: useGoogleViewer,
     };
   }
 
-  // 4. Office files or other external links (OneDrive, Mega, etc.)
+  // 4. Other external links (OneDrive, Mega, etc.)
   return {
     kind: 'external',
     embedUrl: null,
