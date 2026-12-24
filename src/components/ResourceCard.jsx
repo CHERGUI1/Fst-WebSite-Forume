@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { getResourcePreviewInfo } from '../lib/previewUtils';
+import { CategoryIcon, getCategoryTheme } from './UiGraphics';
 
 export default function ResourceCard({
   id,
@@ -26,6 +27,7 @@ export default function ResourceCard({
   const previewInfo = getResourcePreviewInfo({ fileUrl, fileName, isExternalLink, format, category, size });
   const directDownloadUrl = previewInfo.downloadUrl;
   const fallbackOpenUrl = previewInfo.openUrl;
+  const catTheme = getCategoryTheme(category || type);
 
   const fullResource = {
     id,
@@ -58,23 +60,27 @@ export default function ResourceCard({
           handleCardClick();
         }
       }}
-      className="p-4 bg-white dark:bg-zinc-800 rounded-xl border border-slate-200 dark:border-zinc-700 hover:border-blue-900/50 dark:hover:border-blue-500/60 hover:shadow-md transition group flex flex-col justify-between min-h-[152px] cursor-pointer text-left"
+      className={`relative overflow-hidden p-4 bg-white dark:bg-zinc-800 rounded-2xl border border-slate-200 dark:border-zinc-700/80 ${catTheme.hoverBorder} hover:shadow-md hover:-translate-y-0.5 transition-all group flex flex-col justify-between min-h-[158px] cursor-pointer text-left`}
     >
-      <div>
+      {/* Subtle category top accent */}
+      <div className={`absolute top-0 inset-x-0 h-1 ${catTheme.topBar} opacity-85`} />
+
+      <div className="pt-0.5">
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-100 dark:bg-zinc-700 text-slate-600 dark:text-zinc-300 uppercase">
+            <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md uppercase ${catTheme.badge}`}>
+              <CategoryIcon category={category || type} className="w-3 h-3" />
               {type}
             </span>
             {hasCorrection && (
-              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
+              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
                 + Corrigé
               </span>
             )}
           </div>
 
           <div className="flex items-center gap-1.5 flex-shrink-0">
-            <span className="text-[10px] text-slate-400 dark:text-zinc-500 font-medium">
+            <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-zinc-700/80 text-slate-500 dark:text-zinc-300 font-semibold uppercase">
               {format || 'PDF'}
             </span>
             {onToggleBookmark && (
@@ -99,15 +105,15 @@ export default function ResourceCard({
           </div>
         </div>
 
-        <h4 className="font-semibold text-sm text-slate-800 dark:text-zinc-100 mt-2 line-clamp-2 group-hover:text-blue-900 dark:group-hover:text-blue-400 transition">
+        <h4 className="font-bold text-sm text-slate-800 dark:text-zinc-100 mt-2.5 line-clamp-2 group-hover:text-blue-900 dark:group-hover:text-blue-400 transition leading-snug">
           {title}
         </h4>
-        <p className="text-[11px] text-slate-400 dark:text-zinc-500 mt-1 truncate">
+        <p className="text-[11px] text-slate-400 dark:text-zinc-500 mt-1.5 truncate">
           {date}{size ? ` • ${size}` : ''}
         </p>
       </div>
 
-      <div className="flex items-center justify-between gap-2 text-xs text-slate-400 dark:text-zinc-500 pt-2.5 mt-2 border-t border-slate-100 dark:border-zinc-700/50">
+      <div className="flex items-center justify-between gap-2 text-xs text-slate-400 dark:text-zinc-500 pt-2.5 mt-3 border-t border-slate-100 dark:border-zinc-700/50">
         {/* Likes + Views */}
         <div className="flex items-center gap-2.5">
           {onToggleLike ? (
@@ -173,7 +179,7 @@ export default function ResourceCard({
           <Link
             to={detailPath}
             onClick={(e) => e.stopPropagation()}
-            className="text-blue-900 dark:text-blue-400 font-semibold hover:underline flex-shrink-0"
+            className="text-blue-900 dark:text-blue-400 font-semibold hover:underline flex items-center gap-1 flex-shrink-0"
           >
             Détails
           </Link>

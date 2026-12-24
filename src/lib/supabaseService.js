@@ -596,7 +596,7 @@ export async function getSearchableApprovedResources() {
 
   const { data, error } = await supabase
     .from('resources')
-    .select('id, title, category, specialization_id, semester_id, subject_id, author_name, file_size, external_url, created_at')
+    .select('id, title, category, specialization_id, semester_id, subject_id, author_name, file_size, external_url, likes_count, views_count, created_at')
     .eq('status', 'approved')
     .order('created_at', { ascending: false });
 
@@ -610,6 +610,8 @@ export async function getSearchableApprovedResources() {
     semesterId: resource.semester_id,
     subjectId: resource.subject_id,
     author: resource.author_name,
+    likesCount: resource.likes_count || 0,
+    viewsCount: resource.views_count || 0,
     size: resource.file_size
       ? `${(resource.file_size / (1024 * 1024)).toFixed(1)} MB`
       : resource.external_url && resource.category !== 'youtube'
@@ -618,6 +620,50 @@ export async function getSearchableApprovedResources() {
     channel: resource.category === 'youtube' ? 'YouTube' : null,
     date: resource.created_at ? resource.created_at.split('T')[0] : '',
   }));
+}
+
+// Fetch latest approved resources with ready-to-preview URLs (for Home "Derniers ajouts" feed)
+export async function getRecentApprovedResources(limit = 6) {
+  if (!isSupabaseConfigured) return [];
+
+  const { data, error } = await supabase
+    .from('resources')
+    .select('*')
+    .eq('status', 'approved')
+    .order('created_at', { ascending: false })
+    .limit(limit);
+
+  if (error) {
+    console.error('Error fetching recent resources:', error);
+    return [];
+  }
+
+  return attachBatchSignedUrls(data || [], 'url');
+}
+
+// Lightweight map of approved resource counts per subject in a given semester
+export async function getSemesterResourceCounts(specId, semesterId) {
+  if (!isSupabaseConfigured) return {};
+
+  const { data, error } = await supabase
+    .from('resources')
+    .select('subject_id')
+    .eq('status', 'approved')
+    .eq('specialization_id', specId)
+    .eq('semester_id', semesterId);
+
+  if (error) {
+    console.error('Error fetching semester resource counts:', error);
+    return {};
+  }
+
+  const counts = {};
+  (data || []).forEach((row) => {
+    if (row.subject_id) {
+      counts[row.subject_id] = (counts[row.subject_id] || 0) + 1;
+    }
+  });
+  return counts;
 }
 
 // Fetch all resources for admin moderation (batched signed URLs)

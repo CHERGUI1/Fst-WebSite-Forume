@@ -71,7 +71,14 @@ export default function Navigation() {
   const fallbackSubject = specId && semesterId && subjectId ? getSubjectById(specId, semesterId, subjectId) : null;
   const resolvedSubjectName = subjectName || fallbackSubject?.name;
 
+  const cycleNames = {
+    deust: 'DEUST',
+    licence: 'Licence',
+    master: 'Master',
+  };
+
   const paths = [
+    specId && cycleNames[cycleId] && { label: cycleNames[cycleId], to: `/cycles/${cycleId}` },
     specId && resolvedSpecName && { label: resolvedSpecName, to: `/specializations/${specId}?cycle=${cycleId}` },
     specId && semester && { label: semester.name, to: `/specializations/${specId}/semesters/${semester.id}?cycle=${cycleId}` },
     specId && semester && subjectId && resolvedSubjectName && {
@@ -82,16 +89,21 @@ export default function Navigation() {
   ].filter(Boolean);
 
   return (
-    <nav className="flex items-center space-x-2 text-sm font-medium text-slate-500 dark:text-zinc-400 mb-6 overflow-x-auto whitespace-nowrap py-1">
-      <Link to="/" className="hover:text-blue-900 dark:hover:text-blue-400 transition">
-        Accueil
+    <nav className="flex items-center space-x-1.5 text-xs sm:text-sm font-medium text-slate-500 dark:text-zinc-400 mb-6 overflow-x-auto whitespace-nowrap py-1">
+      <Link to="/" className="inline-flex items-center gap-1 hover:text-blue-900 dark:hover:text-blue-400 transition">
+        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+        </svg>
+        <span>Accueil</span>
       </Link>
       {paths.map((path, idx) => {
         const isCurrent = idx === paths.length - 1;
 
         return (
-          <div key={path.to} className="flex items-center space-x-2">
-            <span>/</span>
+          <div key={path.to} className="flex items-center space-x-1.5">
+            <svg className="w-3.5 h-3.5 text-slate-300 dark:text-zinc-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5l7 7-7 7" />
+            </svg>
             {isCurrent ? (
               <span className="text-slate-900 dark:text-white font-semibold">{path.label}</span>
             ) : (

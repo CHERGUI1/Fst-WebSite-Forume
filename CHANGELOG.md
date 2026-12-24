@@ -4,7 +4,29 @@
 
 ---
 
-## [v1.7.0] — 2026-12-23 — شعار جديد، نظام الإعجابات (`Utile`) والمشاهدات، وتطوير فضاء الطالب (`UniSpace`) *(قيد الرفع إلى Git)*
+## [v1.8.0] — 2026-12-24 — ترقية الهوية البصرية (SVGs، تمييز لوني وظيفي، `Derniers ajouts`، وحيوية الواجهة)
+
+### التعديلات والميزات المطبّقة
+- **مكتبة رسوم وأيقونات متجهية خفيفة (`src/components/UiGraphics.jsx`):**
+  - إضافة رسم توضيحي متجهي حديث للواجهة الرئيسية (`HeroStudyIllustration`) متوافق مع الوضع الفاتح والداكن.
+  - إضافة رسوم حالات فارغة أنيقة (`EmptyStateIllustration`) للبحث وصفحات المواد الفارغة.
+  - إضافة أيقونات مخصصة لكل طور (`CycleIcon`) ولكل تخصص حسب مجاله (`FiliereIcon` — معلوماتية/IA، بيولوجيا/كيمياء، كهرباء/IoT، ميكانيك، رياضيات/فيزياء) وأيقونات فئات الموارد (`CategoryIcon`).
+  - توحيد نظام ألوان وظيفي هادئ للأطوار (`DEUST` أزرق، `Licence` أخضر زمردي، `Master` بنفسجي) ولفئات الموارد (`Cours` أزرق، `TD` كهرماني، `Examen` وردي/أحمر، `Vidéo` أحمر).
+- **تطوير الصفحة الرئيسية (`src/pages/Home.jsx`) وخدمة البيانات (`src/lib/supabaseService.js`):**
+  - خلفية نقطية ناعمة وتدرّج خفيف للـ Hero مع شارة حالة المنصة، شريط بحث محسّن، ورقائق اقتراح بحث سريعة (`Analyse`, `Algèbre`, `Algorithmique`...).
+  - ترقية بطاقات الأطوار الثلاثة بلمسات لونية وأيقونات مميزة.
+  - إضافة قسم **`Derniers ajouts validés`** لعرض آخر 6 موارد معتمدة مع معاينة فورية بنقرة واحدة عبر `ResourcePreviewModal` لبث الحياة في الصفحة الرئيسية.
+  - ترقية بطاقات الشعب في صفحات `/cycles/:cycleId` بأيقونات تخصصية وترويسة ملوّنة حسب الطور.
+- **تطوير صفحات التخصص والسداسي والمادة (`Specialization.jsx`, `Semester.jsx`, `Subject.jsx`, `ResourceCard.jsx`):**
+  - عرض **عداد حي للموارد المتوفرة داخل كل مادة** في `Semester.jsx` عبر استعلام خفيف (`getSemesterResourceCounts`) بدل النقطة الزرقاء الموحدة.
+  - تلوين شارات البطاقات وشريط علوي دقيق لكل فئة في `ResourceCard.jsx` لتمييز `Cours` و `TD` و `Examen` بنظرة واحدة.
+  - عرض **الصور المصغرة الحقيقية لفيديوهات YouTube** (`mqdefault.jpg`) بدل المربع الرمادي الفارغ في `Subject.jsx`، مع Skeleton loading نظيف.
+- **تحسين الخطوط والتنقل (`index.html`, `src/index.css`, `Layout.jsx`, `Navigation.jsx`):**
+  - اعتماد خط **Plus Jakarta Sans**، واستبدال نص `Light mode / Dark mode` بأيقونة شمس/قمر أنيقة، وإضافة الطور في مسار التنقل (Breadcrumb).
+
+---
+
+## [v1.7.0] — 2026-12-23 — شعار جديد، نظام الإعجابات (`Utile`) والمشاهدات، وتطوير فضاء الطالب (`UniSpace`)
 
 > **قاعدة البيانات:** تم تطبيق Migration `likes_bookmarks_views` ([202612230004_likes_bookmarks_views.sql](supabase/migrations/202612230004_likes_bookmarks_views.sql)) مباشرة على مشروع Supabase (`uwaymlwpeypeyrxjhrhv`).
 

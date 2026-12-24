@@ -1,3 +1,37 @@
 @import "tailwindcss";
 
 @custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  body {
+    font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+}
+
+/* Subtle architectural dot pattern for Hero & banners */
+.bg-uni-dots {
+  background-image: radial-gradient(rgba(30, 58, 138, 0.14) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.dark .bg-uni-dots {
+  background-image: radial-gradient(rgba(96, 165, 250, 0.14) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+@keyframes uniFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in {
+  animation: uniFadeIn 0.28s ease-out both;
+}

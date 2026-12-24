@@ -15,6 +15,11 @@ dist-ssr
 .env.*
 !.env.example
 
+# Local secrets & Google Drive automation credentials (never commit)
+drive-automation/
+*client_secret*.json
+token.json
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

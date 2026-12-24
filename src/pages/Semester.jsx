@@ -12,15 +12,18 @@ import {
   getActiveProfile,
   getFilieres,
   getSemesterSubjects,
+  getSemesterResourceCounts,
   createSubject,
   renameSubject,
   removeSubject,
 } from '../lib/supabaseService';
+import { FiliereIcon, EmptyStateIllustration, getCycleTheme } from '../components/UiGraphics';
 
 export default function Semester() {
   const { specId, semesterId } = useParams();
   const [searchParams] = useSearchParams();
   const cycleId = searchParams.get('cycle') || 'deust';
+  const cycleTheme = getCycleTheme(cycleId);
   const validSemesters = getSemestersForCycle(cycleId);
   const semester = validSemesters.find((item) => item.id === semesterId) || getSemesterById(semesterId);
 
@@ -31,6 +34,7 @@ export default function Semester() {
   const [subjectsList, setSubjectsList] = useState(() => (
     isSupabaseConfigured ? [] : getSubjectsForSemester(specId, semesterId)
   ));
+  const [resourceCounts, setResourceCounts] = useState({});
   const [loading, setLoading] = useState(isSupabaseConfigured);
   const [error, setError] = useState('');
 
@@ -54,14 +58,16 @@ export default function Semester() {
       setLoading(true);
       setError('');
       try {
-        const [filieres, subjects] = await Promise.all([
+        const [filieres, subjects, counts] = await Promise.all([
           getFilieres(cycleId),
           getSemesterSubjects(cycleId, specId, semesterId),
+          getSemesterResourceCounts(specId, semesterId),
         ]);
         if (!active) return;
         const matched = filieres.find((item) => item.id === specId);
         if (matched) setSpec(matched);
         setSubjectsList(subjects);
+        setResourceCounts(counts || {});
       } catch (err) {
         console.error('Error loading semester modules:', err);
         if (active) setError('Impossible de charger les modules de ce semestre.');
@@ -80,6 +86,8 @@ export default function Semester() {
   if (!validSemesters.some((item) => item.id === semesterId)) {
     return <Navigate to={`/specializations/${specId}?cycle=${cycleId}`} replace />;
   }
+
+  const totalSemesterResources = Object.values(resourceCounts).reduce((sum, n) => sum + n, 0);
 
   const handleAddSubject = async () => {
     const name = window.prompt('Nom du nouveau module :');
@@ -144,18 +152,36 @@ export default function Semester() {
   };
 
   return (
-    <div className="space-y-6 px-2 py-4">
-      {/* Header card */}
-      <section className="bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700/80 rounded-2xl p-6 shadow-sm flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-white">{semester.name}</h1>
-          <p className="text-sm text-slate-500 dark:text-zinc-400 mt-1">Spécialité: {spec.name}</p>
+    <div className="space-y-7 animate-fade-in">
+      {/* Header banner */}
+      <section className={`relative overflow-hidden bg-gradient-to-br ${cycleTheme.bannerBg} border border-slate-200 dark:border-zinc-700/80 rounded-2xl p-6 shadow-xs flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4`}>
+        <div className={`absolute top-0 inset-x-0 h-1 bg-gradient-to-r ${cycleTheme.accentBar}`} />
+
+        <div className="flex items-start gap-4">
+          <div className={`w-12 h-12 rounded-2xl border flex items-center justify-center font-extrabold text-base flex-shrink-0 ${cycleTheme.iconBox}`}>
+            {semester.id}
+          </div>
+          <div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">{semester.name}</h1>
+              {!loading && (
+                <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${cycleTheme.badge}`}>
+                  {subjectsList.length} module{subjectsList.length > 1 ? 's' : ''}
+                  {totalSemesterResources > 0 ? ` • ${totalSemesterResources} fichier${totalSemesterResources > 1 ? 's' : ''}` : ''}
+                </span>
+              )}
+            </div>
+            <p className="text-sm text-slate-500 dark:text-zinc-400 mt-1 flex items-center gap-1.5">
+              <FiliereIcon id={spec.id} name={spec.name} className="w-4 h-4 opacity-70" />
+              <span>{spec.name}</span>
+            </p>
+          </div>
         </div>
 
         {currentUser?.role === 'admin' && (
           <button
             onClick={handleAddSubject}
-            className="px-4 py-2 bg-blue-900 hover:bg-blue-800 dark:bg-blue-600 dark:hover:bg-blue-500 text-white text-xs font-semibold rounded-xl transition flex items-center gap-1.5 shadow-sm cursor-pointer"
+            className="px-4 py-2.5 bg-blue-900 hover:bg-blue-800 dark:bg-blue-600 dark:hover:bg-blue-500 text-white text-xs font-semibold rounded-xl transition flex items-center gap-1.5 shadow-sm cursor-pointer flex-shrink-0"
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4"/></svg>
             Ajouter un module
@@ -171,56 +197,83 @@ export default function Semester() {
 
       {/* Modules listing */}
       <section className="space-y-4">
-        <h2 className="text-lg font-bold text-slate-800 dark:text-white">Modules d'études</h2>
+        <div className="flex items-center justify-between">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
+            Modules d&apos;études
+          </h2>
+        </div>
+
         {loading ? (
-          <div className="text-center py-12 text-slate-400 dark:text-zinc-500 bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-2xl shadow-sm">
-            Chargement des modules...
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 animate-pulse">
+            {[1, 2, 3, 4, 5, 6].map((i) => (
+              <div key={i} className="h-20 rounded-2xl bg-slate-200/70 dark:bg-zinc-800" />
+            ))}
           </div>
         ) : subjectsList.length === 0 ? (
-          <div className="text-center py-12 text-slate-400 dark:text-zinc-500 bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-2xl shadow-sm">
-            Aucun module répertorié pour ce semestre.
+          <div className="text-center py-12 text-slate-400 dark:text-zinc-500 bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-2xl shadow-xs space-y-3">
+            <EmptyStateIllustration variant="resources" />
+            <p className="text-sm">Aucun module répertorié pour ce semestre.</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {subjectsList.map((sub) => (
-              <div
-                key={sub.id}
-                className="p-5 bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700/80 rounded-xl flex items-center justify-between hover:shadow-sm hover:border-slate-300 dark:hover:border-zinc-600 transition group"
-              >
-                <Link
-                  to={`/specializations/${spec.id}/semesters/${semester.id}/subjects/${sub.id}?cycle=${cycleId}`}
-                  className="flex items-center space-x-3 flex-1 min-w-0"
+            {subjectsList.map((sub, idx) => {
+              const count = resourceCounts[sub.id] || 0;
+              return (
+                <div
+                  key={sub.id}
+                  className={`p-4 sm:p-5 bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700/80 rounded-2xl flex items-center justify-between gap-3 ${cycleTheme.borderHover} hover:shadow-md hover:-translate-y-0.5 transition-all group`}
                 >
-                  <div className="w-2.5 h-2.5 rounded-full bg-blue-900 dark:bg-blue-500 flex-shrink-0"></div>
-                  <h3 className="font-semibold text-slate-800 dark:text-zinc-200 group-hover:text-blue-900 dark:group-hover:text-blue-400 transition truncate text-sm">
-                    {sub.name}
-                  </h3>
-                </Link>
+                  <Link
+                    to={`/specializations/${spec.id}/semesters/${semester.id}/subjects/${sub.id}?cycle=${cycleId}`}
+                    className="flex items-center gap-3.5 flex-1 min-w-0"
+                  >
+                    <div className={`w-10 h-10 rounded-xl border flex items-center justify-center font-bold text-xs flex-shrink-0 transition ${cycleTheme.iconBox}`}>
+                      M{idx + 1}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <h3 className="font-bold text-slate-800 dark:text-zinc-100 group-hover:text-blue-900 dark:group-hover:text-blue-400 transition truncate text-sm">
+                        {sub.name}
+                      </h3>
+                      <div className="mt-1">
+                        {count > 0 ? (
+                          <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full ${cycleTheme.badge}`}>
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                            {count} ressource{count > 1 ? 's' : ''}
+                          </span>
+                        ) : (
+                          <span className="text-[11px] text-slate-400 dark:text-zinc-500">
+                            Ouvrir le module
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </Link>
 
-                <div className="flex items-center space-x-2 ml-4 flex-shrink-0">
-                  {currentUser?.role === 'admin' ? (
-                    <>
-                      <button
-                        onClick={(e) => handleEditSubject(e, sub.id, sub.name)}
-                        className="p-1.5 text-slate-400 hover:text-blue-900 dark:hover:text-blue-400 transition cursor-pointer"
-                        title="Modifier le nom"
-                      >
-                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
-                      </button>
-                      <button
-                        onClick={(e) => handleDeleteSubject(e, sub.id, sub.name)}
-                        className="p-1.5 text-slate-400 hover:text-red-600 transition cursor-pointer"
-                        title="Supprimer le module"
-                      >
-                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-                      </button>
-                    </>
-                  ) : (
-                    <svg className="w-4 h-4 text-slate-300 dark:text-zinc-600 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5l7 7-7 7"/></svg>
-                  )}
+                  <div className="flex items-center space-x-1.5 flex-shrink-0">
+                    {currentUser?.role === 'admin' ? (
+                      <>
+                        <button
+                          onClick={(e) => handleEditSubject(e, sub.id, sub.name)}
+                          className="p-1.5 text-slate-400 hover:text-blue-900 dark:hover:text-blue-400 transition cursor-pointer"
+                          title="Modifier le nom"
+                        >
+                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                        </button>
+                        <button
+                          onClick={(e) => handleDeleteSubject(e, sub.id, sub.name)}
+                          className="p-1.5 text-slate-400 hover:text-red-600 transition cursor-pointer"
+                          title="Supprimer le module"
+                        >
+                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                        </button>
+                      </>
+                    ) : (
+                      <svg className="w-4 h-4 text-slate-300 dark:text-zinc-600 group-hover:text-blue-700 dark:group-hover:text-blue-400 group-hover:translate-x-0.5 transition-all" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5l7 7-7 7"/></svg>
+                    )}
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>

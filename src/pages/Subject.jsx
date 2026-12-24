@@ -3,6 +3,13 @@ import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-r
 import ResourceCard from '../components/ResourceCard';
 import ResourcePreviewModal from '../components/ResourcePreviewModal';
 import {
+  CategoryIcon,
+  EmptyStateIllustration,
+  getCategoryTheme,
+  getCycleTheme,
+} from '../components/UiGraphics';
+import { extractYouTubeVideoId } from '../lib/previewUtils';
+import {
   getSemesterById,
   getSemestersForCycle,
   getSubjectById,
@@ -398,26 +405,51 @@ function SubjectContent({ specId, semesterId, subjectId }) {
   ];
 
   const showSection = (id) => activeTab === 'all' || activeTab === id;
+  const cycleTheme = getCycleTheme(cycleId);
+  const activeTabEmpty =
+    !loadingResources &&
+    ((activeTab === 'all' && approvedUploads.length === 0) ||
+      (activeTab === 'courses' && combinedCourses.length === 0) ||
+      (activeTab === 'td' && combinedTds.length === 0) ||
+      (activeTab === 'exams' && combinedExams.length === 0) ||
+      (activeTab === 'youtube' && combinedVideos.length === 0));
 
   return (
-    <div className="space-y-10">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div className="space-y-8 animate-fade-in">
+      {/* Module Header Banner */}
+      <section className={`relative overflow-hidden rounded-2xl border border-slate-200 dark:border-zinc-700/80 bg-gradient-to-br ${cycleTheme.bannerBg} p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4`}>
+        <div className={`absolute top-0 inset-x-0 h-1 bg-gradient-to-r ${cycleTheme.accentBar}`} />
+
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-white">{subject.name}</h1>
-          <p className="text-sm text-slate-500 dark:text-zinc-400 mt-1">Ressources pédagogiques validées.</p>
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className={`text-[10px] uppercase font-bold px-2 py-0.5 rounded-full ${cycleTheme.badge}`}>
+              {semester.id}
+            </span>
+            <span className="text-xs text-slate-500 dark:text-zinc-400 font-medium">
+              {approvedUploads.length} ressource{approvedUploads.length > 1 ? 's' : ''} validée{approvedUploads.length > 1 ? 's' : ''}
+            </span>
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white mt-1.5">
+            {subject.name}
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-500 dark:text-zinc-400 mt-1">
+            Cliquez sur une carte pour ouvrir l&apos;aperçu instantané ou télécharger.
+          </p>
         </div>
+
         {loadingResources && (
-          <span className="text-xs text-blue-600 dark:text-blue-400 font-medium animate-pulse">
+          <span className="text-xs text-blue-600 dark:text-blue-400 font-semibold animate-pulse">
             Synchronisation cloud...
           </span>
         )}
-      </div>
+      </section>
 
       {/* تبويبات التصفية السريعة + الترتيب (الأحدث / الأكثر استحساناً) */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex items-center gap-2 overflow-x-auto pb-1">
           {filterTabs.map((tab) => {
             const isActive = activeTab === tab.id;
+            const dotColor = tab.id !== 'all' ? getCategoryTheme(tab.id).dot : null;
             return (
               <button
                 key={tab.id}
@@ -429,6 +461,7 @@ function SubjectContent({ specId, semesterId, subjectId }) {
                     : 'bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-600 dark:text-zinc-300 hover:border-blue-900 dark:hover:border-blue-500'
                 }`}
               >
+                {dotColor && !isActive && <span className={`w-2 h-2 rounded-full ${dotColor}`} />}
                 <span>{tab.label}</span>
                 <span
                   className={`text-[10px] px-1.5 py-0.5 rounded-full ${
@@ -460,151 +493,214 @@ function SubjectContent({ specId, semesterId, subjectId }) {
         </div>
       </div>
 
-      <div className="space-y-8">
-        {showSection('courses') && (
-          <section className="space-y-4">
-            <h3 className="text-sm font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">Cours Magistraux</h3>
-            {combinedCourses.length === 0 ? (
-              <p className="text-sm text-slate-400 dark:text-zinc-500 italic">{emptyResourcesMessage}</p>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                {combinedCourses.map((resource) => (
-                  <ResourceCard
-                    key={resource.id}
-                    {...resource}
-                    type="Cours"
-                    detailPath={detailPath('courses', resource.id)}
-                    isLiked={likedIds.has(resource.id)}
-                    isBookmarked={bookmarkedIds.has(resource.id)}
-                    onPreview={handleOpenPreview}
-                    onToggleLike={handleToggleLike}
-                    onToggleBookmark={handleToggleBookmark}
-                  />
-                ))}
+      {loadingResources ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 animate-pulse">
+          {[1, 2, 3, 4].map((i) => (
+            <div key={i} className="h-40 rounded-2xl bg-slate-200/70 dark:bg-zinc-800" />
+          ))}
+        </div>
+      ) : activeTabEmpty ? (
+        <div className="text-center py-10 px-4 bg-white dark:bg-zinc-800/80 border border-dashed border-slate-200 dark:border-zinc-700 rounded-2xl space-y-3">
+          <EmptyStateIllustration variant="resources" />
+          <p className="text-sm font-semibold text-slate-700 dark:text-zinc-200">
+            {activeTab === 'all'
+              ? 'Aucune ressource partagée dans ce module pour le moment.'
+              : 'Aucune ressource dans cette catégorie pour le moment.'}
+          </p>
+          <p className="text-xs text-slate-400 dark:text-zinc-500 max-w-md mx-auto">
+            Vous avez un cours, un TD ou un examen corrigé ? Partagez-le ci-dessous pour aider votre promo.
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-8">
+          {showSection('courses') && (activeTab === 'courses' || combinedCourses.length > 0) && (
+            <section className="space-y-4">
+              <div className="flex items-center gap-2">
+                <span className={`w-7 h-7 rounded-lg flex items-center justify-center ${getCategoryTheme('courses').badge}`}>
+                  <CategoryIcon category="courses" className="w-3.5 h-3.5" />
+                </span>
+                <h3 className={`text-sm font-bold uppercase tracking-wider ${getCategoryTheme('courses').sectionText}`}>
+                  Cours Magistraux
+                </h3>
+                <span className="text-xs text-slate-400 dark:text-zinc-500 font-semibold">({combinedCourses.length})</span>
               </div>
-            )}
-          </section>
-        )}
+              {combinedCourses.length === 0 ? (
+                <p className="text-sm text-slate-400 dark:text-zinc-500 italic">{emptyResourcesMessage}</p>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                  {combinedCourses.map((resource) => (
+                    <ResourceCard
+                      key={resource.id}
+                      {...resource}
+                      type="Cours"
+                      detailPath={detailPath('courses', resource.id)}
+                      isLiked={likedIds.has(resource.id)}
+                      isBookmarked={bookmarkedIds.has(resource.id)}
+                      onPreview={handleOpenPreview}
+                      onToggleLike={handleToggleLike}
+                      onToggleBookmark={handleToggleBookmark}
+                    />
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
 
-        {showSection('td') && (
-          <section className="space-y-4">
-            <h3 className="text-sm font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">Travaux Dirigés (TD)</h3>
-            {combinedTds.length === 0 ? (
-              <p className="text-sm text-slate-400 dark:text-zinc-500 italic">{emptyResourcesMessage}</p>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                {combinedTds.map((resource) => (
-                  <ResourceCard
-                    key={resource.id}
-                    {...resource}
-                    type="TD"
-                    detailPath={detailPath('td', resource.id)}
-                    isLiked={likedIds.has(resource.id)}
-                    isBookmarked={bookmarkedIds.has(resource.id)}
-                    onPreview={handleOpenPreview}
-                    onToggleLike={handleToggleLike}
-                    onToggleBookmark={handleToggleBookmark}
-                  />
-                ))}
+          {showSection('td') && (activeTab === 'td' || combinedTds.length > 0) && (
+            <section className="space-y-4">
+              <div className="flex items-center gap-2">
+                <span className={`w-7 h-7 rounded-lg flex items-center justify-center ${getCategoryTheme('td').badge}`}>
+                  <CategoryIcon category="td" className="w-3.5 h-3.5" />
+                </span>
+                <h3 className={`text-sm font-bold uppercase tracking-wider ${getCategoryTheme('td').sectionText}`}>
+                  Travaux Dirigés (TD)
+                </h3>
+                <span className="text-xs text-slate-400 dark:text-zinc-500 font-semibold">({combinedTds.length})</span>
               </div>
-            )}
-          </section>
-        )}
+              {combinedTds.length === 0 ? (
+                <p className="text-sm text-slate-400 dark:text-zinc-500 italic">{emptyResourcesMessage}</p>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                  {combinedTds.map((resource) => (
+                    <ResourceCard
+                      key={resource.id}
+                      {...resource}
+                      type="TD"
+                      detailPath={detailPath('td', resource.id)}
+                      isLiked={likedIds.has(resource.id)}
+                      isBookmarked={bookmarkedIds.has(resource.id)}
+                      onPreview={handleOpenPreview}
+                      onToggleLike={handleToggleLike}
+                      onToggleBookmark={handleToggleBookmark}
+                    />
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
 
-        {showSection('exams') && (
-          <section className="space-y-4">
-            <h3 className="text-sm font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">Archives Examens & Contrôles</h3>
-            {combinedExams.length === 0 ? (
-              <p className="text-sm text-slate-400 dark:text-zinc-500 italic">{emptyResourcesMessage}</p>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                {combinedExams.map((resource) => (
-                  <ResourceCard
-                    key={resource.id}
-                    {...resource}
-                    type="Examen"
-                    detailPath={detailPath('exams', resource.id)}
-                    isLiked={likedIds.has(resource.id)}
-                    isBookmarked={bookmarkedIds.has(resource.id)}
-                    onPreview={handleOpenPreview}
-                    onToggleLike={handleToggleLike}
-                    onToggleBookmark={handleToggleBookmark}
-                  />
-                ))}
+          {showSection('exams') && (activeTab === 'exams' || combinedExams.length > 0) && (
+            <section className="space-y-4">
+              <div className="flex items-center gap-2">
+                <span className={`w-7 h-7 rounded-lg flex items-center justify-center ${getCategoryTheme('exams').badge}`}>
+                  <CategoryIcon category="exams" className="w-3.5 h-3.5" />
+                </span>
+                <h3 className={`text-sm font-bold uppercase tracking-wider ${getCategoryTheme('exams').sectionText}`}>
+                  Archives Examens &amp; Contrôles
+                </h3>
+                <span className="text-xs text-slate-400 dark:text-zinc-500 font-semibold">({combinedExams.length})</span>
               </div>
-            )}
-          </section>
-        )}
+              {combinedExams.length === 0 ? (
+                <p className="text-sm text-slate-400 dark:text-zinc-500 italic">{emptyResourcesMessage}</p>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                  {combinedExams.map((resource) => (
+                    <ResourceCard
+                      key={resource.id}
+                      {...resource}
+                      type="Examen"
+                      detailPath={detailPath('exams', resource.id)}
+                      isLiked={likedIds.has(resource.id)}
+                      isBookmarked={bookmarkedIds.has(resource.id)}
+                      onPreview={handleOpenPreview}
+                      onToggleLike={handleToggleLike}
+                      onToggleBookmark={handleToggleBookmark}
+                    />
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
 
-        {showSection('youtube') && (
-          <section className="space-y-4">
-            <h3 className="text-sm font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">Vidéos & Playlists Recommandées</h3>
-            {combinedVideos.length === 0 ? (
-              <p className="text-sm text-slate-400 dark:text-zinc-500 italic">{emptyResourcesMessage}</p>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {combinedVideos.map((video) => {
-                  const isVidLiked = likedIds.has(video.id);
-                  const isVidSaved = bookmarkedIds.has(video.id);
-                  return (
-                    <div
-                      key={video.id}
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => handleOpenPreview({ ...video, category: 'youtube' })}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          handleOpenPreview({ ...video, category: 'youtube' });
-                        }
-                      }}
-                      className="p-4 bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 hover:border-blue-900/50 dark:hover:border-blue-500/60 rounded-xl flex space-x-4 hover:shadow-md cursor-pointer transition group text-left"
-                    >
-                      <div className="w-28 sm:w-32 h-20 bg-slate-100 dark:bg-zinc-700 rounded-lg flex-shrink-0 flex items-center justify-center relative overflow-hidden">
-                        <div className="w-8 h-8 rounded-full bg-red-600 flex items-center justify-center text-white shadow-sm z-10">
-                          <svg className="w-4 h-4 ml-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+          {showSection('youtube') && (activeTab === 'youtube' || combinedVideos.length > 0) && (
+            <section className="space-y-4">
+              <div className="flex items-center gap-2">
+                <span className={`w-7 h-7 rounded-lg flex items-center justify-center ${getCategoryTheme('youtube').badge}`}>
+                  <CategoryIcon category="youtube" className="w-3.5 h-3.5" />
+                </span>
+                <h3 className={`text-sm font-bold uppercase tracking-wider ${getCategoryTheme('youtube').sectionText}`}>
+                  Vidéos &amp; Playlists Recommandées
+                </h3>
+                <span className="text-xs text-slate-400 dark:text-zinc-500 font-semibold">({combinedVideos.length})</span>
+              </div>
+              {combinedVideos.length === 0 ? (
+                <p className="text-sm text-slate-400 dark:text-zinc-500 italic">{emptyResourcesMessage}</p>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {combinedVideos.map((video) => {
+                    const isVidLiked = likedIds.has(video.id);
+                    const isVidSaved = bookmarkedIds.has(video.id);
+                    const ytId = extractYouTubeVideoId(video.fileUrl || video.size);
+                    const thumbnailUrl = ytId ? `https://img.youtube.com/vi/${ytId}/mqdefault.jpg` : null;
+                    return (
+                      <div
+                        key={video.id}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => handleOpenPreview({ ...video, category: 'youtube' })}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            handleOpenPreview({ ...video, category: 'youtube' });
+                          }
+                        }}
+                        className="p-3.5 bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700/80 hover:border-red-500/60 dark:hover:border-red-500/70 rounded-2xl flex space-x-3.5 hover:shadow-md hover:-translate-y-0.5 cursor-pointer transition-all group text-left"
+                      >
+                        <div className="w-32 sm:w-36 h-20 bg-slate-900 rounded-xl flex-shrink-0 flex items-center justify-center relative overflow-hidden">
+                          {thumbnailUrl && (
+                            <img
+                              src={thumbnailUrl}
+                              alt={video.title}
+                              loading="lazy"
+                              className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                            />
+                          )}
+                          <div className="absolute inset-0 bg-black/25 group-hover:bg-black/15 transition" />
+                          <div className="w-9 h-9 rounded-full bg-red-600/95 flex items-center justify-center text-white shadow-md z-10 group-hover:scale-110 transition-transform">
+                            <svg className="w-4 h-4 ml-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                          </div>
                         </div>
-                      </div>
-                      <div className="flex flex-col justify-between py-0.5 min-w-0 flex-1">
-                        <div>
-                          <h4 className="font-semibold text-sm text-slate-800 dark:text-zinc-100 line-clamp-2 group-hover:text-blue-900 dark:group-hover:text-blue-400 transition">
-                            {video.title}
-                          </h4>
-                          <p className="text-xs text-slate-400 dark:text-zinc-500 mt-0.5">{video.channel || video.author || 'UniShare'}</p>
-                        </div>
-                        <div className="flex items-center justify-between pt-2 text-[11px] text-slate-400 dark:text-zinc-500">
-                          <div className="flex items-center gap-2.5">
+                        <div className="flex flex-col justify-between py-0.5 min-w-0 flex-1">
+                          <div>
+                            <h4 className="font-bold text-sm text-slate-800 dark:text-zinc-100 line-clamp-2 group-hover:text-red-700 dark:group-hover:text-red-400 transition">
+                              {video.title}
+                            </h4>
+                            <p className="text-xs text-slate-400 dark:text-zinc-500 mt-0.5">{video.channel || video.author || 'YouTube'}</p>
+                          </div>
+                          <div className="flex items-center justify-between pt-2 text-[11px] text-slate-400 dark:text-zinc-500">
+                            <div className="flex items-center gap-2.5">
+                              <button
+                                type="button"
+                                onClick={(e) => { e.stopPropagation(); handleToggleLike(video.id); }}
+                                className={`inline-flex items-center gap-1 font-semibold px-1.5 py-0.5 rounded transition cursor-pointer ${
+                                  isVidLiked ? 'text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/50' : 'hover:text-blue-700 dark:hover:text-blue-400'
+                                }`}
+                              >
+                                👍 {video.likesCount || 0}
+                              </button>
+                              <span>👁 {video.viewsCount || 0}</span>
+                            </div>
                             <button
                               type="button"
-                              onClick={(e) => { e.stopPropagation(); handleToggleLike(video.id); }}
-                              className={`inline-flex items-center gap-1 font-semibold px-1.5 py-0.5 rounded transition cursor-pointer ${
-                                isVidLiked ? 'text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/50' : 'hover:text-blue-700 dark:hover:text-blue-400'
-                              }`}
+                              onClick={(e) => { e.stopPropagation(); handleToggleBookmark(video.id); }}
+                              title={isVidSaved ? 'Retirer des favoris' : 'Sauvegarder'}
+                              className={`p-1 rounded transition cursor-pointer ${isVidSaved ? 'text-amber-500' : 'hover:text-amber-500'}`}
                             >
-                              👍 {video.likesCount || 0}
+                              <svg className="w-3.5 h-3.5" fill={isVidSaved ? 'currentColor' : 'none'} stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
+                              </svg>
                             </button>
-                            <span>👁 {video.viewsCount || 0}</span>
                           </div>
-                          <button
-                            type="button"
-                            onClick={(e) => { e.stopPropagation(); handleToggleBookmark(video.id); }}
-                            title={isVidSaved ? 'Retirer des favoris' : 'Sauvegarder'}
-                            className={`p-1 rounded transition cursor-pointer ${isVidSaved ? 'text-amber-500' : 'hover:text-amber-500'}`}
-                          >
-                            <svg className="w-3.5 h-3.5" fill={isVidSaved ? 'currentColor' : 'none'} stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
-                            </svg>
-                          </button>
                         </div>
                       </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </section>
-        )}
-      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          )}
+        </div>
+      )}
 
       <hr className="border-slate-200 dark:border-zinc-800" />
 
