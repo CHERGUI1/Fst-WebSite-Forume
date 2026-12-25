@@ -4,6 +4,22 @@
 
 ---
 
+## [v1.9.0] — 2026-12-25 — منع تكرار الملفات والروابط (`SHA-256` + RPC) ومشاركة موارد الجذع المشترك (`shared_group`)
+
+> **قاعدة البيانات:** تم تطبيق Migration `deduplication_and_shared_subjects` ([202612250001_deduplication_and_shared_subjects.sql](supabase/migrations/202612250001_deduplication_and_shared_subjects.sql)) مباشرة على مشروع Supabase (`uwaymlwpeypeyrxjhrhv`).
+
+### التعديلات والميزات المطبّقة
+- **منع تكرار الملفات والروابط قبل الرفع (توفير Storage وحماية مزدوجة مع Jarvis):**
+  - إضافة عمود `file_hash TEXT` على `public.resources` مع فهرسين فريدين جزئيين عالميين لـ `file_hash` و `external_url` (`WHERE ... IS NOT NULL AND status <> 'rejected'`).
+  - إنشاء دالة RPC آمنة `public.check_duplicate_resource(p_file_hash, p_external_url)` بـ `SECURITY DEFINER` ومحصورة في `authenticated` فقط لاكتشاف التكرار في الملفات المنشورة (`approved`) **وقيد المراجعة (`pending`)** دون كشف هوية رافعها ودون رفع أي بايت لـ `unishare-resources`.
+  - حساب بصمة **SHA-256** للملف داخل المتصفح عبر Web Crypto API (`crypto.subtle.digest`) وتوحيد صيغة روابط YouTube وGoogle Drive قبل الفحص والرفع في [src/lib/supabaseService.js](src/lib/supabaseService.js).
+- **مشاركة موارد الجذع المشترك تلقائياً (`shared_group`) مع إبقاء المنتدى منفصلاً لكل شعبة:**
+  - إضافة عمود `shared_group TEXT` + فهرس جزئي على `public.subjects` وربط 7 مواد مشتركة مبدئياً في DEUST (`MIP` ↔ `MIPC` ↔ `GE-GM`).
+  - تحديث [src/pages/Subject.jsx](src/pages/Subject.jsx) و [src/components/ResourceCard.jsx](src/components/ResourceCard.jsx) لعرض موارد المواد الشقيقة تلقائياً مع شارة مصدر أنيقة (`Via MIP` / `Via GE-GM`)، مع إبقاء منتدى النقاش (`Forum de discussion`) خاصاً بكل شعبة.
+  - تحديث [src/pages/Semester.jsx](src/pages/Semester.jsx) لاحتساب الموارد المشتركة في عداد كل مادة وإضافة زر ربط (`🔗`) للأدمن لتعيين أو تعديل `shared_group` لأي مادة من داخل الموقع مباشرة.
+
+---
+
 ## [v1.8.3] — 2026-12-25 — إصلاح تجمّد نافذة المعاينة المدمجة على الهاتف
 
 ### المشكلة والسبب الجذري

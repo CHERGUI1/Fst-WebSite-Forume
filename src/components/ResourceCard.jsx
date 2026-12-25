@@ -20,6 +20,7 @@ export default function ResourceCard({
   viewsCount = 0,
   isLiked = false,
   isBookmarked = false,
+  sourceBadge = null,
   onPreview,
   onToggleLike,
   onToggleBookmark,
@@ -75,6 +76,14 @@ export default function ResourceCard({
             {hasCorrection && (
               <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
                 + Corrigé
+              </span>
+            )}
+            {sourceBadge && (
+              <span
+                title="Ressource partagée depuis une filière du tronc commun"
+                className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/60"
+              >
+                {sourceBadge}
               </span>
             )}
           </div>

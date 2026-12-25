@@ -1,4 +1,5 @@
 import { supabase, isSupabaseConfigured } from './supabase';
+import { extractGoogleDriveFileId, extractYouTubeVideoId } from './previewUtils';
 import {
   getFilieres as getLocalFilieres,
   saveLocalFiliere,
@@ -33,6 +34,7 @@ const mapSubject = (row) => ({
   cycleId: row.cycle_id,
   specId: row.specialization_id,
   semesterId: row.semester_id,
+  sharedGroup: row.shared_group || null,
 });
 
 // 0. FILIÈRES (with lightweight in-memory cache)
@@ -188,6 +190,96 @@ export async function removeSubject(cycleId, specId, semesterId, subjectId) {
     .eq('id', subjectId);
 
   if (error) throw error;
+}
+
+export async function updateSubjectSharedGroup(cycleId, specId, semesterId, subjectId, sharedGroup) {
+  if (!isSupabaseConfigured) return null;
+  const normalized = (sharedGroup || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, '-')
+    .replace(/(^-|-$)/g, '') || null;
+
+  const { error } = await supabase
+    .from('subjects')
+    .update({ shared_group: normalized })
+    .eq('cycle_id', cycleId)
+    .eq('specialization_id', specId)
+    .eq('semester_id', semesterId)
+    .eq('id', subjectId);
+
+  if (error) throw error;
+  return normalized;
+}
+
+export async function getSharedGroupMembers(sharedGroup) {
+  if (!isSupabaseConfigured || !sharedGroup) return [];
+
+  const { data, error } = await supabase
+    .from('subjects')
+    .select('cycle_id, specialization_id, semester_id, id')
+    .eq('shared_group', sharedGroup);
+
+  if (error) {
+    console.error('Error fetching shared group members:', error);
+    return [];
+  }
+  return data || [];
+}
+
+// Compute SHA-256 hex digest in the browser using native Web Crypto API
+export async function computeFileSha256(file) {
+  if (!file || typeof window === 'undefined' || !window.crypto?.subtle) {
+    return null;
+  }
+  const buffer = await file.arrayBuffer();
+  const hashBuffer = await window.crypto.subtle.digest('SHA-256', buffer);
+  const hashArray = Array.from(new Uint8Array(hashBuffer));
+  return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+// Canonicalize YouTube & Google Drive URLs so minor query variations still match duplicates
+export function normalizeExternalUrl(rawUrl, category = null) {
+  const trimmed = (rawUrl || '').trim();
+  if (!trimmed) return null;
+
+  const ytId = extractYouTubeVideoId(trimmed);
+  if (category === 'youtube' && ytId) {
+    return `https://www.youtube.com/watch?v=${ytId}`;
+  }
+
+  const driveId = extractGoogleDriveFileId(trimmed);
+  if (driveId) {
+    return `https://drive.google.com/file/d/${driveId}/view`;
+  }
+
+  return trimmed.replace(/\/+$/, '');
+}
+
+// Privacy-safe duplicate check (checks approved AND pending resources via SECURITY DEFINER RPC)
+export async function checkDuplicateResource({ fileHash = null, externalUrl = null }) {
+  if (!isSupabaseConfigured || (!fileHash && !externalUrl)) return null;
+
+  const { data, error } = await supabase.rpc('check_duplicate_resource', {
+    p_file_hash: fileHash || null,
+    p_external_url: externalUrl || null,
+  });
+
+  if (error) {
+    console.warn('Duplicate check RPC warning:', error);
+    return null;
+  }
+
+  return Array.isArray(data) && data.length > 0 ? data[0] : null;
+}
+
+function formatDuplicateMessage(dup) {
+  const kindLabel = dup.match_type === 'file_hash' ? 'fichier' : 'lien';
+  if (dup.status === 'pending') {
+    return `Ce ${kindLabel} a déjà été proposé par un autre étudiant et est en cours de validation.`;
+  }
+  const location = [dup.specialization_id?.toUpperCase(), dup.semester_id].filter(Boolean).join(' ');
+  return `Ce ${kindLabel} existe déjà sur UniShare (« ${dup.title} »${location ? ` — ${location}` : ''}).`;
 }
 
 // Helper to sanitize username into email format for Supabase Auth
@@ -486,9 +578,11 @@ export async function uploadResource({
   let filePath = null;
   let fileName = null;
   let fileSize = null;
-  const finalExternalUrl = category === 'youtube'
+  let fileHash = null;
+  const rawExternalUrl = category === 'youtube'
     ? (youtubeUrl || externalUrl || '').trim() || null
     : (externalUrl || '').trim() || null;
+  const finalExternalUrl = rawExternalUrl ? normalizeExternalUrl(rawExternalUrl, category) : null;
 
   if (category === 'youtube') {
     if (!finalExternalUrl) throw new Error('Veuillez saisir le lien de la vidéo.');
@@ -498,7 +592,19 @@ export async function uploadResource({
     }
   } else {
     if (!file) throw new Error('Veuillez sélectionner un fichier ou fournir un lien externe.');
+    fileHash = await computeFileSha256(file);
+  }
 
+  // Pre-upload duplicate check (blocks duplicate files BEFORE uploading bytes to Supabase Storage)
+  const existingDuplicate = await checkDuplicateResource({
+    fileHash,
+    externalUrl: finalExternalUrl,
+  });
+  if (existingDuplicate) {
+    throw new Error(formatDuplicateMessage(existingDuplicate));
+  }
+
+  if (!finalExternalUrl && file) {
     fileName = file.name;
     fileSize = file.size;
     const fileExt = fileName.split('.').pop();
@@ -537,6 +643,7 @@ export async function uploadResource({
       file_path: filePath,
       file_name: fileName,
       file_size: fileSize,
+      file_hash: fileHash,
       external_url: finalExternalUrl,
       status: isStaff ? 'approved' : 'pending',
     })
@@ -551,6 +658,9 @@ export async function uploadResource({
         console.warn('Orphaned storage cleanup warning:', cleanupError);
       }
     }
+    if (insertError.code === '23505') {
+      throw new Error('Ce fichier ou ce lien existe déjà sur UniShare.');
+    }
     throw new Error(`Erreur d'enregistrement: ${insertError.message}`);
   }
 
@@ -558,19 +668,33 @@ export async function uploadResource({
   return inserted;
 }
 
-// Fetch approved resources scoped to (specId, semesterId, subjectId)
-export async function getSubjectApprovedResources(specId, semesterId, subjectId) {
+// Fetch approved resources scoped to (specId, semesterId, subjectId) + any shared Tronc-Commun sibling modules
+export async function getSubjectApprovedResources(specId, semesterId, subjectId, sharedGroup = null) {
   if (!isSupabaseConfigured) return [];
 
   let query = supabase
     .from('resources')
     .select('*')
-    .eq('subject_id', subjectId)
     .eq('status', 'approved')
     .order('created_at', { ascending: false });
 
-  if (specId) query = query.eq('specialization_id', specId);
-  if (semesterId) query = query.eq('semester_id', semesterId);
+  if (sharedGroup) {
+    const members = await getSharedGroupMembers(sharedGroup);
+    const pairs = [
+      { specialization_id: specId, semester_id: semesterId, id: subjectId },
+      ...members,
+    ];
+    const uniqueConditions = new Set(
+      pairs
+        .filter((m) => m.specialization_id && m.semester_id && m.id)
+        .map((m) => `and(specialization_id.eq.${m.specialization_id},semester_id.eq.${m.semester_id},subject_id.eq.${m.id})`)
+    );
+    query = query.or([...uniqueConditions].join(','));
+  } else {
+    query = query.eq('subject_id', subjectId);
+    if (specId) query = query.eq('specialization_id', specId);
+    if (semesterId) query = query.eq('semester_id', semesterId);
+  }
 
   const { data, error } = await query;
 
@@ -651,28 +775,85 @@ export async function getRecentApprovedResources(limit = 6) {
   return attachBatchSignedUrls(data || [], 'url');
 }
 
-// Lightweight map of approved resource counts per subject in a given semester
-export async function getSemesterResourceCounts(specId, semesterId) {
+// Lightweight map of approved resource counts per subject in a given semester (including shared Tronc-Commun groups)
+export async function getSemesterResourceCounts(specId, semesterId, subjectsList = null) {
   if (!isSupabaseConfigured) return {};
+
+  const counts = {};
+  const sharedGroups = [...new Set((subjectsList || []).map((s) => s.sharedGroup).filter(Boolean))];
+
+  if (sharedGroups.length === 0) {
+    const { data, error } = await supabase
+      .from('resources')
+      .select('subject_id')
+      .eq('status', 'approved')
+      .eq('specialization_id', specId)
+      .eq('semester_id', semesterId);
+
+    if (error) {
+      console.error('Error fetching semester resource counts:', error);
+      return {};
+    }
+
+    (data || []).forEach((row) => {
+      if (row.subject_id) {
+        counts[row.subject_id] = (counts[row.subject_id] || 0) + 1;
+      }
+    });
+    return counts;
+  }
+
+  // Include resources uploaded in sibling Tronc-Commun modules
+  const { data: siblingRows, error: sibError } = await supabase
+    .from('subjects')
+    .select('specialization_id, semester_id, id, shared_group')
+    .in('shared_group', sharedGroups);
+
+  if (sibError) {
+    console.error('Error fetching shared group siblings:', sibError);
+  }
+
+  const groupByKey = new Map();
+  const conditionSet = new Set([`and(specialization_id.eq.${specId},semester_id.eq.${semesterId})`]);
+
+  (siblingRows || []).forEach((row) => {
+    const key = `${row.specialization_id}:${row.semester_id}:${row.id}`;
+    groupByKey.set(key, row.shared_group);
+    conditionSet.add(`and(specialization_id.eq.${row.specialization_id},semester_id.eq.${row.semester_id},subject_id.eq.${row.id})`);
+  });
 
   const { data, error } = await supabase
     .from('resources')
-    .select('subject_id')
+    .select('specialization_id, semester_id, subject_id')
     .eq('status', 'approved')
-    .eq('specialization_id', specId)
-    .eq('semester_id', semesterId);
+    .or([...conditionSet].join(','));
 
   if (error) {
     console.error('Error fetching semester resource counts:', error);
     return {};
   }
 
-  const counts = {};
+  const localByGroup = new Map();
+  (subjectsList || []).forEach((sub) => {
+    if (sub.sharedGroup) {
+      const arr = localByGroup.get(sub.sharedGroup) || [];
+      arr.push(sub.id);
+      localByGroup.set(sub.sharedGroup, arr);
+    }
+  });
+
   (data || []).forEach((row) => {
-    if (row.subject_id) {
+    const rowKey = `${row.specialization_id}:${row.semester_id}:${row.subject_id}`;
+    const matchedGroup = groupByKey.get(rowKey);
+    if (matchedGroup && localByGroup.has(matchedGroup)) {
+      localByGroup.get(matchedGroup).forEach((localSubId) => {
+        counts[localSubId] = (counts[localSubId] || 0) + 1;
+      });
+    } else if (row.specialization_id === specId && row.semester_id === semesterId && row.subject_id) {
       counts[row.subject_id] = (counts[row.subject_id] || 0) + 1;
     }
   });
+
   return counts;
 }
 

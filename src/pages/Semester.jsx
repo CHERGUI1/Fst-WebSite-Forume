@@ -16,6 +16,7 @@ import {
   createSubject,
   renameSubject,
   removeSubject,
+  updateSubjectSharedGroup,
 } from '../lib/supabaseService';
 import { FiliereIcon, EmptyStateIllustration, getCycleTheme } from '../components/UiGraphics';
 
@@ -58,11 +59,11 @@ export default function Semester() {
       setLoading(true);
       setError('');
       try {
-        const [filieres, subjects, counts] = await Promise.all([
+        const [filieres, subjects] = await Promise.all([
           getFilieres(cycleId),
           getSemesterSubjects(cycleId, specId, semesterId),
-          getSemesterResourceCounts(specId, semesterId),
         ]);
+        const counts = await getSemesterResourceCounts(specId, semesterId, subjects);
         if (!active) return;
         const matched = filieres.find((item) => item.id === specId);
         if (matched) setSpec(matched);
@@ -151,6 +152,27 @@ export default function Semester() {
     }
   };
 
+  const handleLinkSharedGroup = async (e, sub) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const input = window.prompt(
+      `Groupe partagé (Tronc commun) pour "${sub.name}" :\n(Utilisez le même identifiant sur les modules à partager, ex: deust-analyse-numerique — laissez vide pour dissocier)`,
+      sub.sharedGroup || ''
+    );
+    if (input === null) return;
+
+    try {
+      const savedGroup = await updateSubjectSharedGroup(cycleId, specId, semesterId, sub.id, input);
+      const updatedList = subjectsList.map((s) => (s.id === sub.id ? { ...s, sharedGroup: savedGroup } : s));
+      setSubjectsList(updatedList);
+      const freshCounts = await getSemesterResourceCounts(specId, semesterId, updatedList);
+      setResourceCounts(freshCounts || {});
+    } catch (err) {
+      console.error('Error updating shared group:', err);
+      alert(`Erreur lors de la mise à jour du groupe partagé : ${err.message}`);
+    }
+  };
+
   return (
     <div className="space-y-7 animate-fade-in">
       {/* Header banner */}
@@ -234,7 +256,7 @@ export default function Semester() {
                       <h3 className="font-bold text-slate-800 dark:text-zinc-100 group-hover:text-blue-900 dark:group-hover:text-blue-400 transition truncate text-sm">
                         {sub.name}
                       </h3>
-                      <div className="mt-1">
+                      <div className="mt-1 flex items-center gap-1.5 flex-wrap">
                         {count > 0 ? (
                           <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full ${cycleTheme.badge}`}>
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
@@ -245,6 +267,14 @@ export default function Semester() {
                             Ouvrir le module
                           </span>
                         )}
+                        {sub.sharedGroup && (
+                          <span
+                            title={`Groupe partagé : ${sub.sharedGroup}`}
+                            className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300"
+                          >
+                            Partagé
+                          </span>
+                        )}
                       </div>
                     </div>
                   </Link>
@@ -252,6 +282,17 @@ export default function Semester() {
                   <div className="flex items-center space-x-1.5 flex-shrink-0">
                     {currentUser?.role === 'admin' ? (
                       <>
+                        <button
+                          onClick={(e) => handleLinkSharedGroup(e, sub)}
+                          className={`p-1.5 transition cursor-pointer ${
+                            sub.sharedGroup
+                              ? 'text-indigo-600 dark:text-indigo-400 hover:text-indigo-800'
+                              : 'text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400'
+                          }`}
+                          title={sub.sharedGroup ? `Groupe partagé : ${sub.sharedGroup}` : 'Lier à un groupe partagé (Tronc commun)'}
+                        >
+                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
+                        </button>
                         <button
                           onClick={(e) => handleEditSubject(e, sub.id, sub.name)}
                           className="p-1.5 text-slate-400 hover:text-blue-900 dark:hover:text-blue-400 transition cursor-pointer"

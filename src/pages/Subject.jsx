@@ -28,6 +28,7 @@ import {
   postSubjectComment,
   deleteSubjectComment,
   getActiveProfile,
+  getFilieres,
   getSemesterSubjects,
   getUserLikedResourceIds,
   getUserBookmarkedResourceIds,
@@ -53,6 +54,7 @@ function SubjectContent({ specId, semesterId, subjectId }) {
 
   const [subject, setSubject] = useState(() => getSubjectById(specId, semesterId, subjectId) || null);
   const [loadingSubject, setLoadingSubject] = useState(isSupabaseConfigured);
+  const [filiereLabels, setFiliereLabels] = useState({});
 
   const [currentUser, setCurrentUser] = useState(() => (
     isSupabaseConfigured ? null : getCurrentUser()
@@ -113,20 +115,35 @@ function SubjectContent({ specId, semesterId, subjectId }) {
     };
   }, []);
 
-  // جلب تفاصيل المادة والموارد والتعليقات من Supabase
+  // جلب تفاصيل المادة والموارد (بما فيها موارد الجذع المشترك) والتعليقات من Supabase
   useEffect(() => {
     let isMounted = true;
     if (!isSupabaseConfigured) return undefined;
 
     const loadData = async () => {
       try {
-        const [subjects, cloudRes, cloudComments] = await Promise.all([
+        const [subjects, filieres, cloudComments] = await Promise.all([
           getSemesterSubjects(cycleId, specId, semesterId),
-          getSubjectApprovedResources(specId, semesterId, subjectId),
+          getFilieres(),
           fetchSubjectComments(specId, semesterId, subjectId),
         ]);
+
+        const foundSubject = subjects.find((s) => s.id === subjectId) || getSubjectById(specId, semesterId, subjectId) || null;
+        const cloudRes = await getSubjectApprovedResources(
+          specId,
+          semesterId,
+          subjectId,
+          foundSubject?.sharedGroup || null
+        );
+
         if (isMounted) {
-          const foundSubject = subjects.find((s) => s.id === subjectId) || getSubjectById(specId, semesterId, subjectId) || null;
+          const labelsMap = {};
+          (filieres || []).forEach((f) => {
+            if (!labelsMap[f.id]) {
+              labelsMap[f.id] = f.name.split('(')[0].trim();
+            }
+          });
+          setFiliereLabels(labelsMap);
           setSubject(foundSubject);
           setApprovedUploads(cloudRes);
           setComments(cloudComments);
@@ -308,7 +325,7 @@ function SubjectContent({ specId, semesterId, subjectId }) {
         });
 
         if (isStaffRole(currentUser?.role)) {
-          const fresh = await getSubjectApprovedResources(specId, semesterId, subjectId);
+          const fresh = await getSubjectApprovedResources(specId, semesterId, subjectId, subject?.sharedGroup || null);
           setApprovedUploads(fresh);
           setUploadSuccess('Ressource ajoutée et publiée directement dans ce module.');
         } else {
@@ -406,6 +423,11 @@ function SubjectContent({ specId, semesterId, subjectId }) {
 
   const showSection = (id) => activeTab === 'all' || activeTab === id;
   const cycleTheme = getCycleTheme(cycleId);
+  const getSourceBadge = (resource) => {
+    if (!resource?.specId || resource.specId === specId) return null;
+    const label = filiereLabels[resource.specId] || resource.specId.toUpperCase();
+    return `Via ${label}`;
+  };
   const activeTabEmpty =
     !loadingResources &&
     ((activeTab === 'all' && approvedUploads.length === 0) ||
@@ -425,6 +447,14 @@ function SubjectContent({ specId, semesterId, subjectId }) {
             <span className={`text-[10px] uppercase font-bold px-2 py-0.5 rounded-full ${cycleTheme.badge}`}>
               {semester.id}
             </span>
+            {subject.sharedGroup && (
+              <span
+                title="Les ressources de ce module sont partagées avec les autres filières du tronc commun"
+                className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/60"
+              >
+                Tronc commun partagé
+              </span>
+            )}
             <span className="text-xs text-slate-500 dark:text-zinc-400 font-medium">
               {approvedUploads.length} ressource{approvedUploads.length > 1 ? 's' : ''} validée{approvedUploads.length > 1 ? 's' : ''}
             </span>
@@ -536,6 +566,7 @@ function SubjectContent({ specId, semesterId, subjectId }) {
                       detailPath={detailPath('courses', resource.id)}
                       isLiked={likedIds.has(resource.id)}
                       isBookmarked={bookmarkedIds.has(resource.id)}
+                      sourceBadge={getSourceBadge(resource)}
                       onPreview={handleOpenPreview}
                       onToggleLike={handleToggleLike}
                       onToggleBookmark={handleToggleBookmark}
@@ -569,6 +600,7 @@ function SubjectContent({ specId, semesterId, subjectId }) {
                       detailPath={detailPath('td', resource.id)}
                       isLiked={likedIds.has(resource.id)}
                       isBookmarked={bookmarkedIds.has(resource.id)}
+                      sourceBadge={getSourceBadge(resource)}
                       onPreview={handleOpenPreview}
                       onToggleLike={handleToggleLike}
                       onToggleBookmark={handleToggleBookmark}
@@ -602,6 +634,7 @@ function SubjectContent({ specId, semesterId, subjectId }) {
                       detailPath={detailPath('exams', resource.id)}
                       isLiked={likedIds.has(resource.id)}
                       isBookmarked={bookmarkedIds.has(resource.id)}
+                      sourceBadge={getSourceBadge(resource)}
                       onPreview={handleOpenPreview}
                       onToggleLike={handleToggleLike}
                       onToggleBookmark={handleToggleBookmark}
@@ -662,6 +695,13 @@ function SubjectContent({ specId, semesterId, subjectId }) {
                         </div>
                         <div className="flex flex-col justify-between py-0.5 min-w-0 flex-1">
                           <div>
+                            <div className="flex items-center gap-1.5 flex-wrap mb-0.5">
+                              {getSourceBadge(video) && (
+                                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/60">
+                                  {getSourceBadge(video)}
+                                </span>
+                              )}
+                            </div>
                             <h4 className="font-bold text-sm text-slate-800 dark:text-zinc-100 line-clamp-2 group-hover:text-red-700 dark:group-hover:text-red-400 transition">
                               {video.title}
                             </h4>
@@ -862,7 +902,7 @@ function SubjectContent({ specId, semesterId, subjectId }) {
                       <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
                       <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/>
                     </svg>
-                    Envoi en cours...
+                    Vérification &amp; envoi...
                   </>
                 ) : isExternalDocMode || uploadCategory === 'youtube' ? 'Partager le lien' : 'Téléverser le document'}
               </button>
