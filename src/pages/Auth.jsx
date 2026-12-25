@@ -1,7 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import BrandLogo from '../components/BrandLogo';
-import { loginUser, registerUser, getFilieres as getLocalFilieres } from '../data/mockData';
+import {
+  loginUser,
+  registerUser,
+  getFilieres as getLocalFilieres,
+  getSemestersForCycle,
+} from '../data/mockData';
 import {
   getFilieres,
   requestPasswordReset,
@@ -9,6 +14,7 @@ import {
   signInUser,
   signUpUser,
   updatePassword,
+  notifyAuthChanged,
 } from '../lib/supabaseService';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 
@@ -35,7 +41,18 @@ export default function Auth() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
-  const semesters = ['S1', 'S2', 'S3', 'S4', 'S5', 'S6'];
+  // السداسيات المتاحة ديناميكياً حسب طور الشعبة المختارة (DEUST/Master: S1-S4 | Licence: S5-S6)
+  const availableSemesters = useMemo(() => {
+    const matched = filieres.find((f) => f.id === specialization);
+    const cycleId = matched?.cycleId || 'deust';
+    return getSemestersForCycle(cycleId).map((s) => s.id);
+  }, [filieres, specialization]);
+
+  useEffect(() => {
+    if (availableSemesters.length > 0 && !availableSemesters.includes(level)) {
+      setLevel(availableSemesters[0]);
+    }
+  }, [availableSemesters, level]);
 
   const [loading, setLoading] = useState(false);
 
@@ -109,11 +126,11 @@ export default function Auth() {
         }
 
         setSuccess('Connexion réussie ! Redirection...');
+        notifyAuthChanged();
         setTimeout(() => {
           const origin = location.state?.from || '/profile';
           navigate(origin, { replace: true });
-          window.location.reload(); // تحديث الهيدر
-        }, 800);
+        }, 500);
       } else {
         // تسجيل حساب جديد
         if (isSupabaseConfigured) {
@@ -323,7 +340,7 @@ export default function Auth() {
                       onChange={(e) => setLevel(e.target.value)}
                       className="w-full px-3 py-2.5 bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-900 dark:focus:ring-blue-600 focus:border-transparent transition text-slate-900 dark:text-white"
                     >
-                      {semesters.map((sem) => (
+                      {availableSemesters.map((sem) => (
                         <option key={sem} value={sem}>
                           {sem}
                         </option>

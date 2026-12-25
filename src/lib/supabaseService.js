@@ -301,6 +301,7 @@ export async function signInUser(email, password) {
   };
 
   localStorage.setItem(CURRENT_USER_KEY, JSON.stringify(profile));
+  notifyAuthChanged();
   return { user: data.user, profile };
 }
 
@@ -313,6 +314,7 @@ export async function signOutUser() {
     }
   }
   localStorage.removeItem(CURRENT_USER_KEY);
+  notifyAuthChanged();
 }
 
 export async function getActiveProfile() {
@@ -350,10 +352,17 @@ export async function getActiveProfile() {
 }
 
 export const PENDING_CHANGED_EVENT = 'unishare:pending-changed';
+export const AUTH_CHANGED_EVENT = 'unishare:auth-changed';
 
 export const notifyPendingCountChanged = () => {
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent(PENDING_CHANGED_EVENT));
+  }
+};
+
+export const notifyAuthChanged = () => {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(AUTH_CHANGED_EVENT));
   }
 };
 
@@ -380,6 +389,7 @@ export async function updateMyAcademicProfile(specialization, level) {
 
   if (error) throw error;
   localStorage.setItem(CURRENT_USER_KEY, JSON.stringify(data));
+  notifyAuthChanged();
   return data;
 }
 

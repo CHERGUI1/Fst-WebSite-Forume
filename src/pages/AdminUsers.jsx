@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getCurrentUser, logoutUser, getUsers, updateUserRole } from '../data/mockData';
-import { getActiveProfile, signOutUser, getAllProfiles, updateProfileRole } from '../lib/supabaseService';
+import { getActiveProfile, signOutUser, getAllProfiles, updateProfileRole, notifyAuthChanged } from '../lib/supabaseService';
 import { isSupabaseConfigured } from '../lib/supabase';
 
 // Clean 3-tier role hierarchy: student -> moderator -> admin
@@ -83,9 +83,9 @@ export default function AdminUsers() {
       await signOutUser();
     } else {
       logoutUser();
+      notifyAuthChanged();
     }
     navigate('/');
-    window.location.reload();
   };
 
   const renderRoleSelect = (user) => {

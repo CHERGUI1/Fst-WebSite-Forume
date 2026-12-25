@@ -4,6 +4,23 @@
 
 ---
 
+## [v1.8.2] — 2026-12-25 — إصلاحات المراجعة الشاملة + بطاقة معاينة LinkedIn/WhatsApp + تقسيم حزمة Vite 8
+
+### التعديلات والإصلاحات المطبّقة
+- **تجاوب نافذة المعاينة على الهاتف ([src/components/ResourcePreviewModal.jsx](src/components/ResourcePreviewModal.jsx)):**
+  - إخفاء كلمة `Télécharger` على الشاشات الصغيرة والإبقاء على أيقونة التحميل الواضحة لإعطاء عنوان المستند مساحة مريحة على الهاتف.
+- **ربط السداسيات ديناميكياً بالطور ([src/pages/Auth.jsx](src/pages/Auth.jsx), [src/pages/Profile.jsx](src/pages/Profile.jsx)):**
+  - فلترة قائمة السداسيات تلقائياً حسب الشعبة المختارة (`S1–S4` لـ DEUST/Master، و`S5–S6` فقط لـ Licence) لمنع اختيار سداسي خاطئ عند التسجيل أو تعديل الملف الشخصي، مع تحسين اقتطاع عناوين `Mes Contributions`.
+- **تنقل أنظف وأسرع بدون إعادة تحميل الصفحة ([src/components/Navigation.jsx](src/components/Navigation.jsx), [src/components/Layout.jsx](src/components/Layout.jsx), [src/lib/supabaseService.js](src/lib/supabaseService.js)):**
+  - إخفاء شريط الـ Breadcrumb تلقائياً عندما لا يوجد مسار فرعي (مثل `About` و `Auth` و `Profile`).
+  - استبدال `window.location.reload()` عند تسجيل الدخول/الخروج بحدث `unishare:auth-changed` لتحديث الهيدر فورياً بسلاسة SPA.
+- **جاهزية النشر على LinkedIn و WhatsApp ([index.html](index.html) + `public/og-image.jpg`):**
+  - إضافة وسوم SEO و Open Graph و Twitter Card (`og:title`, `og:description`, `og:image`, `theme-color`) وتصميم بطاقة معاينة احترافية لـ `unishare.page`.
+- **تحسين تقسيم الحزمة وتنظيف الاعتماديات ([vite.config.js](vite.config.js), [package.json](package.json)):**
+  - تفعيل `build.rolldownOptions.output.codeSplitting.groups` لفصل `react-vendor` و `supabase-vendor` لتحسين التخزين المؤقت وإزالة تحذير الحجم > 500 kB، وحذف حزمة `autoplay` غير المستخدمة.
+
+---
+
 ## [v1.8.1] — 2026-12-24 — تحسين تجاوب الهيدر والفوتر على الهاتف (صفر Scroll أفقي)
 
 ### التعديلات المطبّقة

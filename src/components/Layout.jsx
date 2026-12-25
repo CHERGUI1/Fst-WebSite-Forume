@@ -2,7 +2,13 @@ import { useEffect, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import BrandLogo from './BrandLogo';
 import { getCurrentUser } from '../data/mockData';
-import { getActiveProfile, getPendingUploadsCount, isStaffRole, PENDING_CHANGED_EVENT } from '../lib/supabaseService';
+import {
+  getActiveProfile,
+  getPendingUploadsCount,
+  isStaffRole,
+  PENDING_CHANGED_EVENT,
+  AUTH_CHANGED_EVENT,
+} from '../lib/supabaseService';
 
 
 const cycles = [
@@ -26,31 +32,40 @@ export default function Layout({ children }) {
       });
     };
 
-    getActiveProfile().then((p) => {
-      if (!active) return;
-      setCurrentUser(p);
-      isStaff = isStaffRole(p?.role);
-      if (isStaff) {
-        refreshPending();
-      } else {
-        setPendingCount(0);
-      }
-    }).catch((error) => {
-      console.error('Error loading active profile:', error);
-      if (active) {
-        setCurrentUser(null);
-        setPendingCount(0);
-      }
-    });
+    const syncAuthAndPending = () => {
+      getActiveProfile().then((p) => {
+        if (!active) return;
+        setCurrentUser(p);
+        isStaff = isStaffRole(p?.role);
+        if (isStaff) {
+          refreshPending();
+        } else {
+          setPendingCount(0);
+        }
+      }).catch((error) => {
+        console.error('Error loading active profile:', error);
+        if (active) {
+          setCurrentUser(null);
+          setPendingCount(0);
+        }
+      });
+    };
+
+    syncAuthAndPending();
 
     const handlePendingChanged = () => {
       refreshPending();
     };
+    const handleAuthChanged = () => {
+      syncAuthAndPending();
+    };
     window.addEventListener(PENDING_CHANGED_EVENT, handlePendingChanged);
+    window.addEventListener(AUTH_CHANGED_EVENT, handleAuthChanged);
 
     return () => {
       active = false;
       window.removeEventListener(PENDING_CHANGED_EVENT, handlePendingChanged);
+      window.removeEventListener(AUTH_CHANGED_EVENT, handleAuthChanged);
     };
   }, []);
 

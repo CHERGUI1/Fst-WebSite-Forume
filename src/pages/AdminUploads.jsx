@@ -20,6 +20,7 @@ import {
   getActiveProfile,
   signOutUser,
   isStaffRole,
+  notifyAuthChanged,
 } from '../lib/supabaseService';
 
 const SUPABASE_FREE_QUOTA_MB = 1024;
@@ -182,9 +183,9 @@ export default function AdminUploads() {
       await signOutUser();
     } else {
       logoutUser();
+      notifyAuthChanged();
     }
     navigate('/');
-    window.location.reload();
   };
 
   const isAdmin = currentUser?.role === 'admin';

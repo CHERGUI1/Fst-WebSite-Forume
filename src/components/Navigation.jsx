@@ -88,6 +88,8 @@ export default function Navigation() {
     resourceId && { label: resourceCategoryLabels[category] || 'Ressource', to: location.pathname },
   ].filter(Boolean);
 
+  if (paths.length === 0) return null;
+
   return (
     <nav className="flex items-center space-x-1.5 text-xs sm:text-sm font-medium text-slate-500 dark:text-zinc-400 mb-6 overflow-x-auto whitespace-nowrap py-1">
       <Link to="/" className="inline-flex items-center gap-1 hover:text-blue-900 dark:hover:text-blue-400 transition">

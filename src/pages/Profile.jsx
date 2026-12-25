@@ -25,10 +25,9 @@ import {
   rejectUpload,
   updateMyAcademicProfile,
   isStaffRole,
+  notifyAuthChanged,
 } from '../lib/supabaseService';
 import { isSupabaseConfigured } from '../lib/supabase';
-
-const semesters = ['S1', 'S2', 'S3', 'S4', 'S5', 'S6'];
 
 function getContributorBadge(approvedCount, totalLikes) {
   if (approvedCount >= 15 || totalLikes >= 25) {
@@ -210,14 +209,26 @@ export default function Profile() {
     }
   };
 
+  const availableAcademicSemesters = useMemo(() => {
+    const matched = allFilieres.find((f) => f.id === selectedSpec);
+    const cycleId = matched?.cycleId || 'deust';
+    return getSemestersForCycle(cycleId).map((s) => s.id);
+  }, [allFilieres, selectedSpec]);
+
+  useEffect(() => {
+    if (availableAcademicSemesters.length > 0 && !availableAcademicSemesters.includes(selectedLevel)) {
+      setSelectedLevel(availableAcademicSemesters[0]);
+    }
+  }, [availableAcademicSemesters, selectedLevel]);
+
   const handleLogout = async () => {
     if (isSupabaseConfigured) {
       await signOutUser();
     } else {
       logoutUser();
+      notifyAuthChanged();
     }
     navigate('/');
-    window.location.reload();
   };
 
   if (!currentUser) return null;
@@ -335,7 +346,7 @@ export default function Profile() {
                 onChange={(e) => setSelectedLevel(e.target.value)}
                 className="w-full px-3 py-2 bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 rounded-xl text-sm text-slate-900 dark:text-white"
               >
-                {semesters.map((sem) => (
+                {availableAcademicSemesters.map((sem) => (
                   <option key={sem} value={sem}>{sem}</option>
                 ))}
               </select>
@@ -594,13 +605,15 @@ export default function Profile() {
                   key={res.id}
                   className="p-4 bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700/80 rounded-xl flex justify-between items-center gap-3"
                 >
-                  <div className="min-w-0 pr-4">
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 dark:bg-zinc-700 text-slate-600 dark:text-zinc-300 uppercase mr-2">
-                      {resourceCategoryLabels[res.category]}
-                    </span>
-                    <span className="font-semibold text-sm text-slate-800 dark:text-zinc-200 truncate inline-block align-middle max-w-[200px] sm:max-w-md">
-                      {res.title}
-                    </span>
+                  <div className="min-w-0 flex-1 pr-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 dark:bg-zinc-700 text-slate-600 dark:text-zinc-300 uppercase flex-shrink-0">
+                        {resourceCategoryLabels[res.category]}
+                      </span>
+                      <span className="font-semibold text-sm text-slate-800 dark:text-zinc-200 truncate">
+                        {res.title}
+                      </span>
+                    </div>
                     <p className="text-xs text-slate-400 dark:text-zinc-500 mt-1">
                       Partagé le {res.date} • Module: {res.subjectId}
                       {res.status === 'approved' ? ` • 👍 ${res.likesCount || 0} • 👁 ${res.viewsCount || 0}` : ''}
