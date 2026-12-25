@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { getResourcePreviewInfo } from '../lib/previewUtils';
 
 export default function ResourcePreviewModal({
@@ -35,16 +36,16 @@ export default function ResourcePreviewModal({
 
   const preview = getResourcePreviewInfo(resource);
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs p-0 sm:p-4"
+      className="fixed inset-0 z-50 h-dvh w-screen flex items-center justify-center bg-black/75 backdrop-blur-xs p-0 sm:p-4"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-label={resource.title}
     >
       <div
-        className="w-full h-full sm:h-[90vh] sm:max-w-5xl bg-white dark:bg-zinc-900 sm:rounded-2xl border border-slate-200 dark:border-zinc-700 shadow-2xl flex flex-col overflow-hidden"
+        className="w-full h-full sm:h-[90dvh] sm:max-w-5xl bg-white dark:bg-zinc-900 sm:rounded-2xl border border-slate-200 dark:border-zinc-700 shadow-2xl flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top bar */}
@@ -229,6 +230,7 @@ export default function ResourcePreviewModal({
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

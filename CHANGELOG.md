@@ -4,6 +4,18 @@
 
 ---
 
+## [v1.8.3] — 2026-12-25 — إصلاح تجمّد نافذة المعاينة المدمجة على الهاتف
+
+### المشكلة والسبب الجذري
+- عند فتح ملف للمعاينة على الهاتف، كانت نافذة `ResourcePreviewModal` تظهر محبوسة أسفل الشريط العلوي ولا يمكن التمرير للوصول لزر الإغلاق.
+- **السبب الجذري (CSS Containing Block):** خاصية `animation: uniFadeIn ... both` في [src/index.css](src/index.css) كانت تُبقي `transform: translateY(0)` مفعّلة على حاوية الصفحة، مما يكسر `position: fixed` لجميع النوافذ المنبثقة بداخلها.
+
+### الإصلاح المطبّق
+- عرض نافذة المعاينة عبر **`ReactDOM.createPortal(..., document.body)`** مع ارتفاع `h-dvh` في [src/components/ResourcePreviewModal.jsx](src/components/ResourcePreviewModal.jsx) لتظهر دائماً ملء الشاشة فوق الهيدر بغض النظر عن موضع التمرير.
+- إزالة `both` من `.animate-fade-in` في [src/index.css](src/index.css) لمنع احتباس أي نافذة `fixed` أخرى في الموقع.
+
+---
+
 ## [v1.8.2] — 2026-12-25 — إصلاحات المراجعة الشاملة + بطاقة معاينة LinkedIn/WhatsApp + تقسيم حزمة Vite 8
 
 ### التعديلات والإصلاحات المطبّقة
