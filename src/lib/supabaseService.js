@@ -387,7 +387,7 @@ export async function signInUser(email, password) {
   const profile = profileData || {
     id: data.user.id,
     username: data.user.user_metadata?.username || cleanEmail.split('@')[0],
-    specialization: data.user.user_metadata?.specialization || 'mip',
+    specialization: data.user.user_metadata?.specialization || 'ginfo',
     level: data.user.user_metadata?.level || 'S1',
     role: 'student',
   };
@@ -435,7 +435,7 @@ export async function getActiveProfile() {
   const fallback = {
     id: user.id,
     username: user.user_metadata?.username || user.email?.split('@')[0],
-    specialization: user.user_metadata?.specialization || 'mip',
+    specialization: user.user_metadata?.specialization || 'ginfo',
     level: user.user_metadata?.level || 'S1',
     role: 'student',
   };

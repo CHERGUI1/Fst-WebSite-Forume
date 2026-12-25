@@ -78,7 +78,7 @@ export function PlatformOverviewIllustration() {
 
         {/* Mobile Header */}
         <rect x="20" y="34" width="136" height="28" rx="8" fill="url(#uniAccent)" />
-        <text x="30" y="51.5" fontSize="9.5" fontWeight="700" fill="#ffffff">Mes modules • MIP S1</text>
+        <text x="30" y="51.5" fontSize="9.5" fontWeight="700" fill="#ffffff">Mes modules • GINFO S1</text>
 
         {/* Mobile Preview Sheet */}
         <rect x="20" y="72" width="136" height="114" rx="10" className="fill-slate-50 dark:fill-zinc-900" stroke="#cbd5e1" strokeOpacity="0.4" />

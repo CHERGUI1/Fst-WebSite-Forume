@@ -27,7 +27,7 @@ const faqs = [
 export default function About() {
   const [stats, setStats] = useState({
     filieres: getLocalFilieres().length,
-    subjects: 83,
+    subjects: 240,
     resources: 0,
   });
   const [isLoggedIn, setIsLoggedIn] = useState(false);

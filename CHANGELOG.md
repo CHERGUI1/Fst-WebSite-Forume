@@ -4,6 +4,23 @@
 
 ---
 
+## [v1.9.1] — 2026-12-25 — الكتالوج الرسمي الكامل لـ FST طنجة (2026–2027) + ربط 42 مجموعة تشارك (`shared_group`)
+
+> **قاعدة البيانات:** تم تطبيق Migration `fstt_official_catalog` ([202612250002_fstt_official_catalog.sql](supabase/migrations/202612250002_fstt_official_catalog.sql)) مباشرة على مشروع Supabase (`uwaymlwpeypeyrxjhrhv`).
+
+### التعديلات والميزات المطبّقة
+- **استبدال الكتالوج الافتراضي القديم بكتالوج FST طنجة الرسمي (31 شعبة و 240 مودولاً):**
+  - **DEUST (8 شعب — النظام الجديد):** `GINFO / GI`, `MSD`, `GPHYS / GP`, `GCHIM / GC`, `GBIO / GB`, `GEGEO / GEG`, `GESE`, `GMSI` مع كامل موديلات **S1** (56 مودولاً) و **S3** (56 مودولاً).
+  - **Licence / LST (15 شعبة رسمية):** `IDAI`, `ID`, `GM`, `SSD`, `GEL`, `SE`, `DIP`, `GD`, `GC`, `GEN`, `GP`, `TAC`, `BS`, `BV`, `RRN` مع كامل موديلات **S5** (105 موديلات) ومودول `PFE` في **S6**.
+  - **Master / MST (8 شعب رسمية):** `IDIA`, `SIC`, `MASA`, `GC`, `G.ENRG`, `SGMA`, `BIOTECH`, `IUTI`.
+- **تفعيل 42 مجموعة تشارك (`shared_group`) تغطي 147 مودولاً مشتركاً:**
+  - ربط فوري لكل مواد الجذع المشترك (`Analyse 1`, `Algèbre 1`, `Algorithmique et Programmation 1 & 2`, `Électricité`, `Circuits Électriques`, `Thermodynamique`, `Statistiques et Probabilités`, `Analyse 3`, `Électromagnétisme`, `Mécanique des Solides`, `BS ↔ BV`, `GM ↔ SSD`, `DIP ↔ GD`, `SE ↔ GEL`, `Entrepreneuriat`...).
+- **تنظيف وتوافق شامل:**
+  - حذف ملفات التجربة القديمة من `public.resources` و `public.comments` لبدء نظيف، وترحيل `profiles.specialization` الافتراضية والحسابات الحالية إلى المعرّفات الجديدة (`ginfo`, `gmsi`, `lst-idai`...).
+  - تحديث [src/data/mockData.js](src/data/mockData.js)، [src/pages/Home.jsx](src/pages/Home.jsx)، [src/components/UiGraphics.jsx](src/components/UiGraphics.jsx)، [src/components/AboutIllustrations.jsx](src/components/AboutIllustrations.jsx)، [src/pages/Auth.jsx](src/pages/Auth.jsx)، و [src/pages/Profile.jsx](src/pages/Profile.jsx) لتتطابق الأيقونات والنصوص واقتراحات البحث مع شعب FST طنجة الجديدة.
+
+---
+
 ## [v1.9.0] — 2026-12-25 — منع تكرار الملفات والروابط (`SHA-256` + RPC) ومشاركة موارد الجذع المشترك (`shared_group`)
 
 > **قاعدة البيانات:** تم تطبيق Migration `deduplication_and_shared_subjects` ([202612250001_deduplication_and_shared_subjects.sql](supabase/migrations/202612250001_deduplication_and_shared_subjects.sql)) مباشرة على مشروع Supabase (`uwaymlwpeypeyrxjhrhv`).

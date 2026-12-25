@@ -42,9 +42,9 @@ const cycleShortLabels = {
 };
 
 const cycleDescriptions = {
-  deust: 'Sciences fondamentales, tronc commun S1 à S4 (MIP, MIPC, BCG, GE-GM).',
-  licence: 'Spécialisation académique et projets de fin d’études (Semestres S5 & S6).',
-  master: 'Approfondissement, recherche et spécialités technologiques avancées (M1 & M2).',
+  deust: '8 filières du nouveau système FSTT (GINFO, MSD, GPHYS, GCHIM, GBIO, GEGEO, GESE, GMSI) — S1 à S4.',
+  licence: '15 filières de spécialisation LST et projets de fin d’études (Semestres S5 & S6).',
+  master: '8 filières MST d’approfondissement et de recherche (M1 & M2).',
 };
 
 const cycleCards = [
@@ -52,23 +52,23 @@ const cycleCards = [
     id: 'deust',
     title: 'DEUST',
     subtitle: 'Tronc Commun • S1 à S4',
-    description: 'MIP, MIPC, BCG, GE-GM et sciences fondamentales.',
+    description: 'GINFO, MSD, GPHYS, GCHIM, GBIO, GEGEO, GESE et GMSI.',
   },
   {
     id: 'licence',
     title: 'Licence (LST)',
     subtitle: 'Spécialisation • S5 & S6',
-    description: 'Filières spécialisées et projets de fin d’études.',
+    description: 'IDAI, ID, GM, SSD, GEL, SE, DIP, GD, GC, GEN, GP, TAC, BS, BV, RRN.',
   },
   {
     id: 'master',
     title: 'Master (MST)',
     subtitle: 'Approfondissement • M1 & M2',
-    description: 'IA, Data Science, Systèmes Embarqués et IoT.',
+    description: 'IDIA, SIC, MASA, GC, G.ENRG, SGMA, BIOTECH et IUTI.',
   },
 ];
 
-const quickSearchSuggestions = ['Analyse', 'Algèbre', 'Algorithmique', 'Thermodynamique', 'MIP'];
+const quickSearchSuggestions = ['Analyse 1', 'Algèbre 1', 'Algorithmique', 'Électricité', 'GINFO'];
 
 export default function Home() {
   const { cycleId } = useParams();
@@ -896,7 +896,7 @@ export default function Home() {
                   required
                   value={formName}
                   onChange={(e) => setFormName(e.target.value)}
-                  placeholder="Ex: MIP ou LST Génie Informatique"
+                  placeholder="Ex: GINFO ou LST IDAI"
                   className="w-full px-4 py-2.5 bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-900 dark:focus:ring-blue-600 text-slate-900 dark:text-white"
                 />
               </div>

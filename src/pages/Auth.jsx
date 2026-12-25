@@ -34,7 +34,7 @@ export default function Auth() {
   const [password, setPassword] = useState('');
   const [passwordConfirmation, setPasswordConfirmation] = useState('');
   const [filieres, setFilieres] = useState(() => getLocalFilieres());
-  const [specialization, setSpecialization] = useState('mip');
+  const [specialization, setSpecialization] = useState('ginfo');
   const [level, setLevel] = useState('S1');
 
   // تنبيهات الخطأ والنجاح

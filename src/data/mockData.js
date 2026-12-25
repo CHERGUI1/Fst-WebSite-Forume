@@ -1,12 +1,12 @@
 export const mockSpecializations = [
-  { id: 'mip', name: 'MIP (Maths, Info, Physique)', description: 'Tronc commun d’accès aux filières d’informatique et d’ingénierie.', modulesCount: 24 },
-  { id: 'mipc', name: 'MIPC (Maths, Info, Physique, Chimie)', description: 'Tronc commun axé sur les sciences physiques et chimiques appliquées.', modulesCount: 24 },
-  { id: 'bcg', name: 'BCG (Biologie, Chimie, Géologie)', description: 'Sciences de la vie, de la matière et de l’environnement.', modulesCount: 24 },
-  { id: 'ge-gm', name: 'GE-GM (Génie Électrique & Mécanique)', description: 'Sciences fondamentales et technologies de l’ingénieur.', modulesCount: 24 },
-  { id: 'genie-informatique', name: 'LST Génie Informatique', description: 'Génie logiciel, architectures web, bases de données et réseaux.', modulesCount: 12 },
-  { id: 'genie-mecanique', name: 'LST Génie Mécanique', description: 'Conception mécanique, modélisation et productique industrielle.', modulesCount: 12 },
-  { id: 'genie-electrique', name: 'LST Génie Électrique', description: 'Électronique avancée, automatique et systèmes communicants.', modulesCount: 12 },
-  { id: 'genie-industriel', name: 'LST Génie Industriel', description: 'Supply chain, gestion de la qualité et optimisation de production.', modulesCount: 12 },
+  { id: 'ginfo', name: 'GINFO / GI — Génie Informatique', description: 'Algorithmique, programmation, architecture des ordinateurs et mathématiques.', modulesCount: 28 },
+  { id: 'msd', name: 'MSD — Mathématiques & Sciences des Données', description: 'Analyse, algèbre avancée, statistiques, probabilités et data processing.', modulesCount: 28 },
+  { id: 'gphys', name: 'GPHYS / GP — Génie Physique', description: 'Physique fondamentale, mécanique des solides, électromagnétisme et circuits.', modulesCount: 28 },
+  { id: 'gchim', name: 'GCHIM / GC — Génie Chimique', description: 'Chimie minérale, chimie organique, réactivité chimique et biochimie.', modulesCount: 28 },
+  { id: 'gbio', name: 'GBIO / GB — Génie Biologique', description: 'Biologie cellulaire, microbiologie, histologie et biochimie structurale.', modulesCount: 28 },
+  { id: 'gegeo', name: 'GEGEO / GEG — Environnement & Géosciences', description: 'Géodynamique, géomatique, stratigraphie, pétrographie et sciences de la Terre.', modulesCount: 28 },
+  { id: 'gese', name: 'GESE — Génie Électrique & Systèmes Embarqués', description: 'Circuits électriques, électronique analogique, capteurs et instrumentation.', modulesCount: 28 },
+  { id: 'gmsi', name: 'GMSI — Génie Mécanique & Systèmes Industriels', description: 'Mécanique des solides, électromagnétisme, circuits et sciences de l’ingénieur.', modulesCount: 28 },
 ];
 
 export const mockSemesters = [
@@ -38,21 +38,42 @@ export const getSemestersForCycle = (cycleId) => {
 const FILIERES_KEY = 'unishare_filieres';
 
 export const defaultFilieres = [
-  // 1. DEUST (Troncs Communs FST: S1 à S4)
-  { id: 'mip', cycleId: 'deust', name: 'MIP (Maths, Info, Physique)', description: 'Tronc commun d’accès aux filières d’informatique et d’ingénierie.', modulesCount: 24 },
-  { id: 'mipc', cycleId: 'deust', name: 'MIPC (Maths, Info, Physique, Chimie)', description: 'Tronc commun axé sur les sciences physiques et chimiques appliquées.', modulesCount: 24 },
-  { id: 'bcg', cycleId: 'deust', name: 'BCG (Biologie, Chimie, Géologie)', description: 'Sciences de la vie, de la matière et de l’environnement.', modulesCount: 24 },
-  { id: 'ge-gm', cycleId: 'deust', name: 'GE-GM (Génie Électrique & Mécanique)', description: 'Sciences fondamentales et technologies de l’ingénieur.', modulesCount: 24 },
+  // 1. DEUST (8 filières officielles FST Tanger — Nouveau Système : S1 à S4)
+  { id: 'ginfo', cycleId: 'deust', name: 'GINFO / GI — Génie Informatique', description: 'Algorithmique, programmation, architecture des ordinateurs, microcontrôleurs et mathématiques.', modulesCount: 28 },
+  { id: 'msd', cycleId: 'deust', name: 'MSD — Mathématiques & Sciences des Données', description: 'Analyse, algèbre avancée, statistiques, probabilités et data processing.', modulesCount: 28 },
+  { id: 'gphys', cycleId: 'deust', name: 'GPHYS / GP — Génie Physique', description: 'Physique fondamentale, mécanique des solides, électromagnétisme et circuits.', modulesCount: 28 },
+  { id: 'gchim', cycleId: 'deust', name: 'GCHIM / GC — Génie Chimique', description: 'Chimie minérale, chimie organique, réactivité chimique et biochimie.', modulesCount: 28 },
+  { id: 'gbio', cycleId: 'deust', name: 'GBIO / GB — Génie Biologique', description: 'Biologie cellulaire, microbiologie, histologie, embryologie et biochimie structurale.', modulesCount: 28 },
+  { id: 'gegeo', cycleId: 'deust', name: 'GEGEO / GEG — Environnement & Géosciences', description: 'Géodynamique, géomatique, stratigraphie, pétrographie et sciences de la Terre.', modulesCount: 28 },
+  { id: 'gese', cycleId: 'deust', name: 'GESE — Génie Électrique & Systèmes Embarqués', description: 'Circuits électriques, électronique analogique, capteurs et instrumentation.', modulesCount: 28 },
+  { id: 'gmsi', cycleId: 'deust', name: 'GMSI — Génie Mécanique & Systèmes Industriels', description: 'Mécanique des solides, électromagnétisme, circuits et sciences de l’ingénieur.', modulesCount: 28 },
 
-  // 2. Licence Sciences et Techniques (LST: S5 & S6 uniquement)
-  { id: 'genie-informatique', cycleId: 'licence', name: 'LST Génie Informatique', description: 'Génie logiciel, architectures web, bases de données et réseaux.', modulesCount: 12 },
-  { id: 'genie-mecanique', cycleId: 'licence', name: 'LST Génie Mécanique', description: 'Conception mécanique, modélisation et productique industrielle.', modulesCount: 12 },
-  { id: 'genie-electrique', cycleId: 'licence', name: 'LST Génie Électrique', description: 'Électronique avancée, automatique et systèmes communicants.', modulesCount: 12 },
-  { id: 'genie-industriel', cycleId: 'licence', name: 'LST Génie Industriel', description: 'Supply chain, gestion de la qualité et optimisation de production.', modulesCount: 12 },
+  // 2. Licence Sciences et Techniques (LST FST Tanger — S5 & S6 uniquement)
+  { id: 'lst-idai', cycleId: 'licence', name: 'LST IDAI — Développement d’Applications Informatiques', description: 'Développement web, bases de données avancées, POO, ERP, IoT et réseaux.', modulesCount: 14 },
+  { id: 'lst-id', cycleId: 'licence', name: 'LST ID — Ingénierie des Données', description: 'Intelligence artificielle, Python data science, UML, sécurité web et graphes.', modulesCount: 14 },
+  { id: 'lst-gm', cycleId: 'licence', name: 'LST GM — Génie Mathématique', description: 'Optimisation, intégration, inférence statistique, analyse sous R, IA et topologie.', modulesCount: 14 },
+  { id: 'lst-ssd', cycleId: 'licence', name: 'LST SSD — Statistique et Science des Données', description: 'Inférence statistique avancée, analyse de données sous R, IA et optimisation.', modulesCount: 14 },
+  { id: 'lst-gel', cycleId: 'licence', name: 'LST GEL — Génie Électrique', description: 'Électricité industrielle, électronique de puissance, automates et machines électriques.', modulesCount: 14 },
+  { id: 'lst-se', cycleId: 'licence', name: 'LST SE — Systèmes Embarqués', description: 'Circuits logiques programmables, systèmes embarqués, automates et IoT.', modulesCount: 14 },
+  { id: 'lst-dip', cycleId: 'licence', name: 'LST DIP — Design Industriel et Productique', description: 'Éléments de machines, CAO, fabrication mécanique, métrologie et maintenance.', modulesCount: 14 },
+  { id: 'lst-gd', cycleId: 'licence', name: 'LST GD — Génie Industriel', description: 'Gestion de production, qualité, machines hydrauliques et thermiques, maintenance.', modulesCount: 14 },
+  { id: 'lst-gc', cycleId: 'licence', name: 'LST GC — Génie Civil', description: 'Béton armé, dynamique parasismique, géotechnique, RDM et Revit MEP.', modulesCount: 14 },
+  { id: 'lst-gen', cycleId: 'licence', name: 'LST GEN — Génie Énergétique', description: 'Énergies renouvelables, transferts thermiques, mécanique des fluides et IA énergétique.', modulesCount: 14 },
+  { id: 'lst-gp', cycleId: 'licence', name: 'LST GP — Génie des Procédés', description: 'Calcul de réacteurs, traitement des eaux, régulation et opérations unitaires.', modulesCount: 14 },
+  { id: 'lst-tac', cycleId: 'licence', name: 'LST TAC — Techniques d’Analyses Chimiques', description: 'Cristallochimie, spectroscopie, électrochimie, chimie organique et chémoinformatique.', modulesCount: 14 },
+  { id: 'lst-bs', cycleId: 'licence', name: 'LST BS — Biotechnologie et Santé', description: 'Biologie moléculaire, génétique, enzymologie, bioinformatique et génie microbiologique.', modulesCount: 14 },
+  { id: 'lst-bv', cycleId: 'licence', name: 'LST BV — Biotechnologie Végétale', description: 'Biologie moléculaire, génétique, enzymologie, bioinformatique et biotechnologies végétales.', modulesCount: 14 },
+  { id: 'lst-rrn', cycleId: 'licence', name: 'LST RRN — Risques et Ressources Naturels', description: 'Géophysique, géotechnique, SIG, télédétection, analyse de données et risques.', modulesCount: 14 },
 
-  // 3. Master Sciences et Techniques (MST)
-  { id: 'mst-ia', cycleId: 'master', name: 'MST Intelligence Artificielle & Data', description: 'Apprentissage profond, big data analytics et vision artificielle.', modulesCount: 16 },
-  { id: 'mst-iot', cycleId: 'master', name: 'MST Systèmes Embarqués & IoT', description: 'Conception de cartes intelligentes, protocoles temps réel et IoT.', modulesCount: 16 },
+  // 3. Master Sciences et Techniques (MST FST Tanger)
+  { id: 'mst-idia', cycleId: 'master', name: 'MST IDIA — Ingénierie des Données & Intelligence Artificielle', description: 'Machine learning, deep learning, big data et systèmes intelligents.', modulesCount: 16 },
+  { id: 'mst-sic', cycleId: 'master', name: 'MST SIC — Systèmes Intelligents et Cybersécurité', description: 'Sécurité des systèmes d’information, réseaux avancés et architectures intelligentes.', modulesCount: 16 },
+  { id: 'mst-masa', cycleId: 'master', name: 'MST MASA — Mathématiques Appliquées & Statistique Avancée', description: 'Modélisation mathématique, calcul scientifique et statistique approfondie.', modulesCount: 16 },
+  { id: 'mst-gc', cycleId: 'master', name: 'MST GC — Génie Civil', description: 'Structures avancées, géotechnique, ouvrages d’art et management de projets BTP.', modulesCount: 16 },
+  { id: 'mst-genrg', cycleId: 'master', name: 'MST G.ENRG — Génie Énergétique', description: 'Efficacité énergétique, énergies renouvelables et systèmes thermiques avancés.', modulesCount: 16 },
+  { id: 'mst-sgma', cycleId: 'master', name: 'MST SGMA — Sciences & Génie des Matériaux Avancés', description: 'Physico-chimie des matériaux, caractérisation et ingénierie industrielle.', modulesCount: 16 },
+  { id: 'mst-biotech', cycleId: 'master', name: 'MST BIOTECH — Biotechnologies Avancées', description: 'Options Biotechnologie Végétale et Biotechnologie & Santé.', modulesCount: 16 },
+  { id: 'mst-iuti', cycleId: 'master', name: 'MST IUTI — Ingénierie de l’Urbanisme & Territoires Intelligents', description: 'Aménagement durable, SIG avancé, géomatique et territoires intelligents.', modulesCount: 16 },
 ];
 
 export const getFilieres = (cycleId = null) => {
@@ -62,7 +83,7 @@ export const getFilieres = (cycleId = null) => {
   if (saved) {
     try {
       const parsed = JSON.parse(saved);
-      if (Array.isArray(parsed) && parsed.some((item) => item.id === 'mip')) {
+      if (Array.isArray(parsed) && parsed.some((item) => item.id === 'ginfo')) {
         filieres = parsed;
       } else {
         localStorage.setItem(FILIERES_KEY, JSON.stringify(defaultFilieres));

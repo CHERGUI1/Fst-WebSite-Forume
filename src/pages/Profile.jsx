@@ -94,7 +94,7 @@ export default function Profile() {
       }
 
       setCurrentUser(user);
-      setSelectedSpec(user.specialization || 'mip');
+      setSelectedSpec(user.specialization || 'ginfo');
       setSelectedLevel(user.level || 'S1');
 
       try {

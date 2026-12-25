@@ -115,32 +115,81 @@ export function CycleIcon({ cycleId, className = 'w-5 h-5' }) {
 export function FiliereIcon({ id = '', name = '', className = 'w-5 h-5' }) {
   const key = `${id} ${name}`.toLowerCase();
 
-  // Informatique / IA / Data
-  if (key.includes('info') || key.includes('ia') || key.includes('data') || key.includes('logiciel')) {
+  // Informatique / IA / Cybersécurité / Développement
+  if (
+    key.includes('ginfo') ||
+    key.includes('idai') ||
+    key.includes('idia') ||
+    key.includes('sic') ||
+    key.includes('info') ||
+    key.includes('cyber') ||
+    key.includes('logiciel') ||
+    id === 'lst-id'
+  ) {
     return (
       <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
       </svg>
     );
   }
-  // Biologie / Chimie / Géologie (BCG)
-  if (key.includes('bcg') || key.includes('bio') || key.includes('chim') || key.includes('geo')) {
+  // Géosciences / Environnement / Risques Naturels / Urbanisme
+  if (key.includes('gegeo') || key.includes('rrn') || key.includes('iuti') || key.includes('geo') || key.includes('environ')) {
+    return (
+      <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+      </svg>
+    );
+  }
+  // Biologie / Chimie / Procédés / TAC
+  if (
+    key.includes('gbio') ||
+    key.includes('gchim') ||
+    key.includes('biotech') ||
+    key.includes('bio') ||
+    key.includes('chim') ||
+    key.includes('tac') ||
+    key.includes('procéd') ||
+    id === 'lst-bs' ||
+    id === 'lst-bv' ||
+    id === 'lst-gp'
+  ) {
     return (
       <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
       </svg>
     );
   }
-  // Électrique / IoT / Embarqué
-  if (key.includes('elec') || key.includes('iot') || key.includes('embarq') || key.includes('ge-gm')) {
+  // Électrique / Énergétique / Systèmes Embarqués / Physique
+  if (
+    key.includes('gese') ||
+    key.includes('gel') ||
+    key.includes('gphys') ||
+    key.includes('elec') ||
+    key.includes('énerg') ||
+    key.includes('energ') ||
+    key.includes('embarq') ||
+    id === 'lst-se' ||
+    id === 'lst-gen'
+  ) {
     return (
       <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" d="M13 10V3L4 14h7v7l9-11h-7z" />
       </svg>
     );
   }
-  // Mécanique / Industriel
-  if (key.includes('meca') || key.includes('indus') || key.includes('gm')) {
+  // Mécanique / Industriel / Civil / Matériaux / Productique
+  if (
+    key.includes('gmsi') ||
+    key.includes('dip') ||
+    key.includes('sgma') ||
+    key.includes('meca') ||
+    key.includes('méca') ||
+    key.includes('indus') ||
+    key.includes('civil') ||
+    id === 'lst-gd' ||
+    id === 'lst-gc' ||
+    id === 'mst-gc'
+  ) {
     return (
       <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
@@ -148,7 +197,7 @@ export function FiliereIcon({ id = '', name = '', className = 'w-5 h-5' }) {
       </svg>
     );
   }
-  // MIP / MIPC / Math / Physique default
+  // Mathématiques / Sciences des Données / Statistique (MSD, GM, SSD, MASA)
   return (
     <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" d="M4.5 19.5l15-15m0 0H8.25m11.25 0v11.25" />
@@ -237,7 +286,7 @@ export function HeroStudyIllustration({ className = 'w-full h-auto' }) {
         <text x="172" y="32" fontSize="9" fontWeight="700" className="fill-slate-400 dark:fill-zinc-500">PDF</text>
 
         <text x="16" y="60" fontSize="12.5" fontWeight="800" className="fill-slate-900 dark:fill-white">Analyse &amp; Algèbre</text>
-        <text x="16" y="76" fontSize="9.5" className="fill-slate-500 dark:fill-zinc-400">DEUST • MIP S1 • Validé</text>
+        <text x="16" y="76" fontSize="9.5" className="fill-slate-500 dark:fill-zinc-400">DEUST • GINFO S1 • Validé</text>
 
         {/* Mini formula highlight */}
         <rect x="16" y="88" width="180" height="28" rx="8" className="fill-slate-50 dark:fill-zinc-900/90" stroke="#cbd5e1" strokeOpacity="0.45" />
