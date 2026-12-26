@@ -160,3 +160,75 @@ export function WorkflowIllustration() {
     </svg>
   );
 }
+
+export function WhatsAppBotIllustration() {
+  return (
+    <svg
+      viewBox="0 0 380 320"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      className="w-full max-w-sm mx-auto h-auto"
+      role="img"
+      aria-label="Illustration de UniShare Bot sur WhatsApp envoyant un PDF directement sur téléphone"
+    >
+      <defs>
+        <linearGradient id="waBg" x1="0" y1="0" x2="380" y2="320" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#10b981" stopOpacity="0.14" />
+          <stop offset="100%" stopColor="#2563eb" stopOpacity="0.10" />
+        </linearGradient>
+        <linearGradient id="waHeader" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stopColor="#047857" />
+          <stop offset="100%" stopColor="#059669" />
+        </linearGradient>
+      </defs>
+
+      <rect x="12" y="12" width="356" height="296" rx="28" fill="url(#waBg)" />
+      <circle cx="328" cy="48" r="34" fill="#10b981" fillOpacity="0.12" />
+      <circle cx="52" cy="272" r="28" fill="#2563eb" fillOpacity="0.12" />
+
+      {/* Phone frame */}
+      <g transform="translate(64, 24)">
+        <rect width="252" height="272" rx="26" className="fill-zinc-900 dark:fill-zinc-950" stroke="#10b981" strokeOpacity="0.45" strokeWidth="2" />
+        <rect x="8" y="8" width="236" height="256" rx="20" className="fill-slate-100 dark:fill-zinc-900" />
+
+        {/* WhatsApp Top Bar */}
+        <path d="M8 28C8 16.9543 16.9543 8 28 8H224C235.046 8 244 16.9543 244 28V52H8V28Z" fill="url(#waHeader)" />
+        <circle cx="30" cy="30" r="11" fill="#1e3a8a" />
+        <text x="26" y="34" fontSize="11" fontWeight="800" fill="#ffffff">U</text>
+        <text x="48" y="28" fontSize="11" fontWeight="700" fill="#ffffff">UniShare Bot</text>
+        <text x="48" y="40" fontSize="8" fill="#d1fae5">En ligne • Compatible *6</text>
+
+        {/* Student message bubble (right) */}
+        <g transform="translate(116, 62)">
+          <rect width="116" height="26" rx="10" className="fill-emerald-600" />
+          <text x="12" y="16.5" fontSize="9.5" fontWeight="600" fill="#ffffff">mecanique td ✓✓</text>
+        </g>
+
+        {/* Bot interactive reply bubble (left) */}
+        <g transform="translate(20, 98)">
+          <rect width="184" height="68" rx="12" className="fill-white dark:fill-zinc-800" stroke="#cbd5e1" strokeOpacity="0.4" />
+          <text x="12" y="17" fontSize="9" fontWeight="700" className="fill-slate-800 dark:fill-white">📚 4 TD trouvés — Choisissez :</text>
+          <text x="12" y="31" fontSize="8" className="fill-slate-500 dark:fill-zinc-400">1. TD 1 • 2. TD 2 • 3. TD 3 • 4. TD 4</text>
+          <rect x="12" y="40" width="76" height="19" rx="6" className="fill-emerald-50 dark:fill-emerald-950" />
+          <text x="20" y="52.5" fontSize="8" fontWeight="700" className="fill-emerald-700 dark:fill-emerald-300">📥 Tout envoyer</text>
+          <rect x="94" y="40" width="78" height="19" rx="6" className="fill-blue-50 dark:fill-blue-950" />
+          <text x="106" y="52.5" fontSize="8" fontWeight="700" className="fill-blue-800 dark:fill-blue-300">Choisir (1 2 3)</text>
+        </g>
+
+        {/* PDF Delivered bubble (left) */}
+        <g transform="translate(20, 176)">
+          <rect width="194" height="58" rx="12" className="fill-white dark:fill-zinc-800" stroke="#10b981" strokeOpacity="0.55" strokeWidth="1.2" />
+          <rect x="10" y="10" width="32" height="36" rx="7" className="fill-rose-100 dark:fill-rose-950" />
+          <text x="17" y="32" fontSize="9.5" fontWeight="800" className="fill-rose-700 dark:fill-rose-300">PDF</text>
+          <text x="50" y="23" fontSize="9.5" fontWeight="700" className="fill-slate-900 dark:fill-white">TD 3 Corrigé — Méca.pdf</text>
+          <text x="50" y="36" fontSize="8" className="fill-slate-500 dark:fill-zinc-400">1.2 Mo • Direct dans WhatsApp</text>
+          <text x="50" y="48" fontSize="7.5" fontWeight="600" className="fill-emerald-600 dark:fill-emerald-400">UniShare • unishare.page</text>
+        </g>
+
+        {/* Bottom badge */}
+        <rect x="64" y="244" width="124" height="14" rx="7" className="fill-emerald-500/15" />
+        <text x="80" y="253.5" fontSize="7.5" fontWeight="700" className="fill-emerald-700 dark:fill-emerald-300">24h/24 • 100 % Gratuit</text>
+      </g>
+    </svg>
+  );
+}

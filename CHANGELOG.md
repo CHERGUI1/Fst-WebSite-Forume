@@ -4,6 +4,26 @@
 
 ---
 
+## [v2.0.0-alpha] — 2026-12-26 — بوت واتساب الرسمي لـ UniShare (`WhatsApp Cloud API` عبر Supabase Edge Function)
+
+> **قاعدة البيانات والـ Backend:** تم تطبيق Migration `whatsapp_bot_tables` ([202612260001_whatsapp_bot_tables.sql](supabase/migrations/202612260001_whatsapp_bot_tables.sql)) ونشر دالة السحابة `whatsapp-bot` (`ACTIVE` v4) على مشروع Supabase (`uwaymlwpeypeyrxjhrhv`).
+
+### التعديلات والميزات المطبّقة
+- **جداول جلسات البوت والكاش (`public.whatsapp_sessions` + `public.whatsapp_media_cache`):**
+  - محمية بالكامل بـ RLS ومقتصرة على `service_role` فقط (صفر وصول عمومي).
+  - كاش ذكي لـ `wa_media_id` لمدة 25 يوماً حتى لا يُعاد تحميل نفس ملف PDF من Google Drive عند طلبه من مئات الطلبة (توصيل فوري في أقل من ثانية!).
+- **دالة السحابة `whatsapp-bot` ([supabase/functions/whatsapp-bot/index.ts](supabase/functions/whatsapp-bot/index.ts)):**
+  - تعمل 24/7 مجاناً على Supabase Edge Functions (`https://uwaymlwpeypeyrxjhrhv.supabase.co/functions/v1/whatsapp-bot`).
+  - تتحقق من `WHATSAPP_VERIFY_TOKEN` في طلبات `GET` ومن التوقيع المشفّر `X-Hub-Signature-256` (HMAC-SHA256) في طلبات `POST`، وترد فوراً بـ `200 OK` عبر `EdgeRuntime.waitUntil`.
+  - **تدرّج ذكي في البحث:** عند كتابة اسم المادة فقط (`mecanique`) يعرض أزرار اختيار النوع (`📘 Cours` / `📝 TD` / `🎯 Examen`)، بينما الطلب المباشر (`td 3 mecanique`) يرسل الملف فوراً بدون أسئلة.
+  - **تحميل متعدد دفعة واحدة:** دعم إرسال عدة أرقام معاً (`1 2 3`، `1,2,4`، `1-4`) أو كلمة `الكل` أو زر `📥 تحميل الكل` داخل القائمة (حتى 6 ملفات في الطلب الواحد).
+  - **ترحيب تفاعلي للطالب الجديد:** أزرار `📚 أحدث الملفات` و `❓ أمثلة البحث`، مع رسالة واضحة لرفض الرسائل الصوتية بلطف.
+- **تحديث صفحة `À propos` ([src/pages/About.jsx](src/pages/About.jsx) + [src/components/AboutIllustrations.jsx](src/components/AboutIllustrations.jsx)):**
+  - إضافة قسم مخصص لشرح **UniShare Bot على واتساب (`*6`)** قبل `Notre Philosophie` مع رسم SVG توضيحي جديد (`WhatsAppBotIllustration`) وزر ديناميكي يعمل تلقائياً فور إضافة `VITE_WHATSAPP_BOT_NUMBER` في Vercel.
+  - تحديث قسم `Notre Philosophie` وتوسيع **الأسئلة الشائعة (`FAQ`)** للإجابة عن أسئلة البوت (`*6`، التحميل المتعدد، وشارة الجذع المشترك `Via ...`).
+
+---
+
 ## [v1.9.1] — 2026-12-25 — الكتالوج الرسمي الكامل لـ FST طنجة (2026–2027) + ربط 42 مجموعة تشارك (`shared_group`)
 
 > **قاعدة البيانات:** تم تطبيق Migration `fstt_official_catalog` ([202612250002_fstt_official_catalog.sql](supabase/migrations/202612250002_fstt_official_catalog.sql)) مباشرة على مشروع Supabase (`uwaymlwpeypeyrxjhrhv`).
