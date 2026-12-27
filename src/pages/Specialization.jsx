@@ -10,20 +10,36 @@ const cycleNames = {
   master: 'Master (MST)',
 };
 
+function inferCycleFromSpecId(specId = '') {
+  if (specId.startsWith('lst-')) return 'licence';
+  if (specId.startsWith('mst-')) return 'master';
+  return 'deust';
+}
+
 export default function Specialization() {
   const { specId } = useParams();
   const [searchParams] = useSearchParams();
-  const cycleId = searchParams.get('cycle') || 'deust';
-  const cycleTheme = getCycleTheme(cycleId);
   const [spec, setSpec] = useState(() => getLocalFilieres().find((item) => item.id === specId));
   const [loading, setLoading] = useState(true);
+  const queryCycle = searchParams.get('cycle');
+  const cycleId = queryCycle || spec?.cycleId || inferCycleFromSpecId(specId);
+  const cycleTheme = getCycleTheme(cycleId);
   const semesters = getSemestersForCycle(cycleId);
 
   useEffect(() => {
     let active = true;
-    getFilieres(cycleId)
+    const requestedCycle = queryCycle || null;
+    getFilieres(requestedCycle)
       .then((items) => {
-        if (active) setSpec(items.find((item) => item.id === specId) || null);
+        if (!active) return;
+        const found = items.find((item) => item.id === specId) || null;
+        if (found || !requestedCycle) {
+          setSpec(found);
+          return;
+        }
+        return getFilieres().then((allItems) => {
+          if (active) setSpec(allItems.find((item) => item.id === specId) || null);
+        });
       })
       .catch((error) => console.error('Error loading filière:', error))
       .finally(() => {
@@ -32,7 +48,7 @@ export default function Specialization() {
     return () => {
       active = false;
     };
-  }, [specId, cycleId]);
+  }, [specId, queryCycle]);
 
   if (loading) {
     return (

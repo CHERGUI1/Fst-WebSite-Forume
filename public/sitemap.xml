@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>https://unishare.page/</loc>
+    <changefreq>daily</changefreq>
+    <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>https://unishare.page/about</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://unishare.page/cycles/deust</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://unishare.page/cycles/licence</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://unishare.page/cycles/master</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.9</priority>
+  </url>
+
+  <!-- DEUST FST Tanger -->
+  <url><loc>https://unishare.page/specializations/ginfo?cycle=deust</loc><priority>0.8</priority></url>
+  <url><loc>https://unishare.page/specializations/msd?cycle=deust</loc><priority>0.8</priority></url>
+  <url><loc>https://unishare.page/specializations/gphys?cycle=deust</loc><priority>0.8</priority></url>
+  <url><loc>https://unishare.page/specializations/gchim?cycle=deust</loc><priority>0.8</priority></url>
+  <url><loc>https://unishare.page/specializations/gbio?cycle=deust</loc><priority>0.8</priority></url>
+  <url><loc>https://unishare.page/specializations/gegeo?cycle=deust</loc><priority>0.8</priority></url>
+  <url><loc>https://unishare.page/specializations/gese?cycle=deust</loc><priority>0.8</priority></url>
+  <url><loc>https://unishare.page/specializations/gmsi?cycle=deust</loc><priority>0.8</priority></url>
+
+  <!-- Licence (LST) FST Tanger -->
+  <url><loc>https://unishare.page/specializations/lst-idai?cycle=licence</loc><priority>0.7</priority></url>
+  <url><loc>https://unishare.page/specializations/lst-id?cycle=licence</loc><priority>0.7</priority></url>
+  <url><loc>https://unishare.page/specializations/lst-gm?cycle=licence</loc><priority>0.7</priority></url>
+  <url><loc>https://unishare.page/specializations/lst-ssd?cycle=licence</loc><priority>0.7</priority></url>
+  <url><loc>https://unishare.page/specializations/lst-gel?cycle=licence</loc><priority>0.7</priority></url>
+  <url><loc>https://unishare.page/specializations/lst-se?cycle=licence</loc><priority>0.7</priority></url>
+  <url><loc>https://unishare.page/specializations/lst-dip?cycle=licence</loc><priority>0.7</priority></url>
+  <url><loc>https://unishare.page/specializations/lst-gd?cycle=licence</loc><priority>0.7</priority></url>
+  <url><loc>https://unishare.page/specializations/lst-gc?cycle=licence</loc><priority>0.7</priority></url>
+  <url><loc>https://unishare.page/specializations/lst-gen?cycle=licence</loc><priority>0.7</priority></url>
+  <url><loc>https://unishare.page/specializations/lst-gp?cycle=licence</loc><priority>0.7</priority></url>
+  <url><loc>https://unishare.page/specializations/lst-tac?cycle=licence</loc><priority>0.7</priority></url>
+  <url><loc>https://unishare.page/specializations/lst-bs?cycle=licence</loc><priority>0.7</priority></url>
+  <url><loc>https://unishare.page/specializations/lst-bv?cycle=licence</loc><priority>0.7</priority></url>
+  <url><loc>https://unishare.page/specializations/lst-rrn?cycle=licence</loc><priority>0.7</priority></url>
+
+  <!-- Master (MST) FST Tanger -->
+  <url><loc>https://unishare.page/specializations/mst-idia?cycle=master</loc><priority>0.7</priority></url>
+  <url><loc>https://unishare.page/specializations/mst-sic?cycle=master</loc><priority>0.7</priority></url>
+  <url><loc>https://unishare.page/specializations/mst-masa?cycle=master</loc><priority>0.7</priority></url>
+  <url><loc>https://unishare.page/specializations/mst-gc?cycle=master</loc><priority>0.7</priority></url>
+  <url><loc>https://unishare.page/specializations/mst-genrg?cycle=master</loc><priority>0.7</priority></url>
+  <url><loc>https://unishare.page/specializations/mst-sgma?cycle=master</loc><priority>0.7</priority></url>
+  <url><loc>https://unishare.page/specializations/mst-biotech?cycle=master</loc><priority>0.7</priority></url>
+  <url><loc>https://unishare.page/specializations/mst-iuti?cycle=master</loc><priority>0.7</priority></url>
+</urlset>

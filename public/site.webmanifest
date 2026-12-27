@@ -1,0 +1,31 @@
+{
+  "name": "UniShare — Bibliothèque académique collaborative",
+  "short_name": "UniShare",
+  "description": "Cours, séries de TD, examens corrigés et vidéos pour les étudiants DEUST, Licence (LST) et Master (MST) de la FST Tanger.",
+  "lang": "fr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#1e3a8a",
+  "icons": [
+    {
+      "src": "/icon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

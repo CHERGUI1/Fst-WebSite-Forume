@@ -1,4 +1,9 @@
+import { useId } from 'react';
+
 export default function BrandLogo({ size = 'md', showText = true }) {
+  const uid = useId();
+  const gradId = `uniLogoGrad-${uid}`;
+  const strokeId = `uniLogoStroke-${uid}`;
   const dim = size === 'lg' ? 'w-12 h-12' : size === 'sm' ? 'w-7 h-7' : 'w-8 h-8';
   const textSize = size === 'lg' ? 'text-2xl' : size === 'sm' ? 'text-base' : 'text-lg';
 
@@ -12,17 +17,17 @@ export default function BrandLogo({ size = 'md', showText = true }) {
         aria-hidden="true"
       >
         <defs>
-          <linearGradient id="uniLogoGrad" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+          <linearGradient id={gradId} x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
             <stop offset="0%" stopColor="#1e3a8a" />
             <stop offset="55%" stopColor="#1d4ed8" />
             <stop offset="100%" stopColor="#2563eb" />
           </linearGradient>
-          <linearGradient id="uniLogoStroke" x1="16" y1="16" x2="48" y2="48" gradientUnits="userSpaceOnUse">
+          <linearGradient id={strokeId} x1="16" y1="16" x2="48" y2="48" gradientUnits="userSpaceOnUse">
             <stop offset="0%" stopColor="#ffffff" />
             <stop offset="100%" stopColor="#dbeafe" />
           </linearGradient>
         </defs>
-        <rect width="64" height="64" rx="16" fill="url(#uniLogoGrad)" />
+        <rect width="64" height="64" rx="16" fill={`url(#${gradId})`} />
         <path
           d="M16 4H48C54.6274 4 60 9.37258 60 16V20C44 26 20 26 4 20V16C4 9.37258 9.37258 4 16 4Z"
           fill="#ffffff"
@@ -30,7 +35,7 @@ export default function BrandLogo({ size = 'md', showText = true }) {
         />
         <path
           d="M19 19V34.5C19 42.5081 24.8203 48 32 48C39.1797 48 45 42.5081 45 34.5V19"
-          stroke="url(#uniLogoStroke)"
+          stroke={`url(#${strokeId})`}
           strokeWidth="6.5"
           strokeLinecap="round"
           strokeLinejoin="round"

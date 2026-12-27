@@ -4,6 +4,26 @@
 
 ---
 
+## [v2.0.1] — 2026-12-27 — إصلاح أيقونة Google Search (Favicons + ICO + PWA) وتدقيق SEO وUX شامل
+
+### المشكلة التي تم رصدها وإصلاحها
+- **ظهور أيقونة الكرة الأرضية في نتائج بحث Google بدل شعار UniShare:** كان ملف `index.html` يعتمد على `favicon.svg` فقط دون `favicon.ico` أو أيقونات PNG مربعة (`48×48` / `96×96` / `192×192` / `512×512`)، ومع قاعدة `vercel.json` كان طلب `/favicon.ico` و `/robots.txt` يُرجع `index.html` كـ HTML!
+
+### التعديلات والميزات المطبّقة
+- **توليد حزمة أيقونات رسمية كاملة من شعار UniShare ([scripts/generate-icons.mjs](scripts/generate-icons.mjs)):**
+  - سكربت Node.js بدون أي مكتبات خارجية (`npm run icons`) يولّد بدقة عالية: `public/favicon.ico` (`16/32/48px`)، `favicon-48x48.png`، `favicon-96x96.png`، `apple-touch-icon.png` (`180×180` بخلفية كاملة بدون زوايا سوداء على iOS)، `icon-192x192.png`، و`icon-512x512.png`.
+- **تحسينات Google Search & PWA ([index.html](index.html), [public/site.webmanifest](public/site.webmanifest), [public/robots.txt](public/robots.txt), [public/sitemap.xml](public/sitemap.xml)):**
+  - ربط جميع الأيقونات و`site.webmanifest` و`<link rel="canonical">` في `index.html`.
+  - إضافة بيانات مهيكلة **JSON-LD** (`WebSite` + `Organization` مع الشعار `icon-512x512.png`) ليظهر اسم **UniShare** وشعاره الرسمي في Google بدلاً من `unishare.page`.
+  - إضافة `robots.txt` و`sitemap.xml` (يشمل الصفحات الرئيسية وكل الـ 31 شعبة رسمية) وترويسات أمان وكاش في [vercel.json](vercel.json).
+- **إصلاحات صغيرة ومهمة في تجربة المستخدم:**
+  - منع الوميض الأبيض (White Flash) عند إعادة تحميل الموقع في الوضع الليلي عبر سكربت خفيف قبل الرسم الأول في `index.html` مع دعم `theme-color` للوضعين.
+  - إضافة التمرير التلقائي لأعلى الصفحة (`ScrollToTop`) وعناوين صفحات ديناميكية (`document.title`) لكل مسار في [src/App.jsx](src/App.jsx).
+  - إصلاح الروابط المباشرة لشعب Licence وMaster بدون `?cycle=` في [src/pages/Specialization.jsx](src/pages/Specialization.jsx) حتى لا تعيد التوجيه بالخطأ للرئيسية.
+  - توحيد معرّفات تدرجات الـ SVG عبر `useId()` في [src/components/BrandLogo.jsx](src/components/BrandLogo.jsx) لمنع تكرار الـ `id` بين الهيدر والفوتر.
+
+---
+
 ## [v2.0.0-alpha] — 2026-12-26 — بوت واتساب الرسمي لـ UniShare (`WhatsApp Cloud API` عبر Supabase Edge Function)
 
 > **قاعدة البيانات والـ Backend:** تم تطبيق Migration `whatsapp_bot_tables` ([202612260001_whatsapp_bot_tables.sql](supabase/migrations/202612260001_whatsapp_bot_tables.sql)) ونشر دالة السحابة `whatsapp-bot` (`ACTIVE` v4) على مشروع Supabase (`uwaymlwpeypeyrxjhrhv`).

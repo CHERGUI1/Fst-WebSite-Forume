@@ -2,17 +2,31 @@
 <html lang="fr">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#1e3a8a" />
+
+    <!-- Favicons & PWA Icons (Google Search, Desktop, iOS, Android) -->
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+
+    <meta name="application-name" content="UniShare" />
+    <meta name="apple-mobile-web-app-title" content="UniShare" />
+    <meta name="theme-color" content="#1e3a8a" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#18181b" media="(prefers-color-scheme: dark)" />
+
     <title>UniShare — Bibliothèque académique collaborative</title>
     <meta
       name="description"
       content="Plateforme étudiante collaborative pour accéder gratuitement aux cours, TD, examens corrigés et vidéos classés par cycle (DEUST, Licence, Master), filière et semestre."
     />
+    <link rel="canonical" href="https://unishare.page/" />
 
     <!-- Open Graph (LinkedIn, WhatsApp, Facebook) -->
     <meta property="og:type" content="website" />
+    <meta property="og:locale" content="fr_FR" />
     <meta property="og:site_name" content="UniShare" />
     <meta property="og:url" content="https://unishare.page/" />
     <meta property="og:title" content="UniShare — Bibliothèque académique collaborative" />
@@ -22,6 +36,7 @@
     />
     <meta property="og:image" content="https://unishare.page/og-image.jpg" />
     <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:alt" content="UniShare — Bibliothèque académique collaborative (DEUST, Licence, Master)" />
 
     <!-- Twitter / X Card -->
     <meta name="twitter:card" content="summary_large_image" />
@@ -31,6 +46,39 @@
       content="Accédez gratuitement aux cours, TD, examens corrigés et vidéos classés par cycle, filière et semestre."
     />
     <meta name="twitter:image" content="https://unishare.page/og-image.jpg" />
+
+    <!-- Google Search Structured Data (Site Name & Official Logo) -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "UniShare",
+            "alternateName": ["UniShare FST Tanger", "unishare.page"],
+            "url": "https://unishare.page/"
+          },
+          {
+            "@type": "Organization",
+            "name": "UniShare",
+            "url": "https://unishare.page/",
+            "logo": "https://unishare.page/icon-512x512.png"
+          }
+        ]
+      }
+    </script>
+
+    <!-- Prevent white flash on reload when dark mode is active -->
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('unishare-theme');
+          if (saved === 'dark' || (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            document.documentElement.classList.add('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
